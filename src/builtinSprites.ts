@@ -44,15 +44,22 @@ const POSE_KEYS: readonly SpriteHandoverPoseKey[] = ['walkA', 'walkB', 'standoff
  * top centre of the leg layer (see `src/assets/sprites/README.md`).
  */
 type LayerRig = Partial<Record<Sprite2DLayerKey, Partial<Sprite2DLayerRef>>>;
-const rigFor = (tail: [number, number], left: [number, number], right: [number, number]): LayerRig => ({
+type Pt = [number, number];
+const rigFor = (tail: Pt, left: Pt, right: Pt, mouseShoulder: Pt): LayerRig => ({
   tail: { pivotX: tail[0], pivotY: tail[1] },
   leftPaw: { pivotX: left[0], pivotY: left[1], restDeg: 0, tapDeg: -14 },
   rightPaw: { pivotX: right[0], pivotY: right[1], restDeg: 0, tapDeg: 14 },
-  leftPawMouse: { pivotX: left[0], pivotY: left[1], restDeg: 0, tapDeg: -4 },
+  leftPawMouse: { pivotX: mouseShoulder[0], pivotY: mouseShoulder[1], restDeg: 0, tapDeg: -4 },
 });
 const LAYER_RIG: Record<BuiltinSpriteId, LayerRig> = {
-  xiaobo: rigFor([0.78, 0.76], [0.453, 0.644], [0.585, 0.644]),
-  curry: rigFor([0.77, 0.75], [0.449, 0.699], [0.578, 0.699]),
+  xiaobo: rigFor([0.78, 0.76], [0.453, 0.644], [0.585, 0.644], [0.409, 0.627]),
+  curry: rigFor([0.77, 0.75], [0.449, 0.699], [0.578, 0.699], [0.403, 0.61]),
+};
+
+/** Paw centre inside each cat's `leftPawMouse` layer: the renderer aims this point at the desk mouse. */
+const MOUSE_PAW: Record<BuiltinSpriteId, { pawX: number; pawY: number }> = {
+  xiaobo: { pawX: 0.251, pawY: 0.786 },
+  curry: { pawX: 0.234, pawY: 0.792 },
 };
 
 function findAsset(id: BuiltinSpriteId, key: string): string | null {
@@ -85,7 +92,7 @@ export function getBuiltinSprite2DSpec(id: string | null | undefined): Sprite2DS
     showKuroKeyboard: true,
     breathAmp: id === 'xiaobo' ? 0.022 : 0.026,
     privacyHidesPaws: true,
-    mouse: { bodyShiftRatio: 0.3 },
+    mouse: { bodyShiftRatio: 0.6, ...MOUSE_PAW[id] },
     layers,
   };
   specCache.set(id, spec);
