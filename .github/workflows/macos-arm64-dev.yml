@@ -39,7 +39,7 @@ jobs:
 
       - name: Rust unit tests (settings / cats)
         working-directory: src-tauri
-        run: cargo test --lib -- config:: cats:: wardrobe::
+        run: 'cargo test --lib -- config:: cats:: wardrobe::'
 
       - name: Build Tauri .app (aarch64)
         run: npm run tauri -- build --target aarch64-apple-darwin --bundles app
