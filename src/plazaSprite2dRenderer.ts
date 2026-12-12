@@ -325,6 +325,7 @@ export class PlazaSprite2DRenderer {
   /** Layer 3 (in front of keyboard): left & right paws slapping real pressed keys or gripping the desk mouse. */
   public renderPaws(ctx: CanvasRenderingContext2D, state: PlazaSprite2DFrameState): void {
     if (!this.spec) return;
+    if (state.privacyMode && this.spec.privacyHidesPaws && this.images.has('privacy')) return;
     const tf = this.lastTransform ?? this.computeTransform(state);
 
     ctx.save();

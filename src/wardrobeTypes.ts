@@ -74,6 +74,8 @@ export interface Sprite2DSpec {
   canvasWidth?: number;
   canvasHeight?: number;
   breathAmp?: number;
+  /** When the `privacy` layer already draws the front paws (covering the eyes), skip the regular paw layers. */
+  privacyHidesPaws?: boolean;
   mouse?: Sprite2DMouseSpec;
   animeChibi?: Sprite2DAnimeChibiSpec;
   peripheralTheme?: Sprite2DPeripheralTheme;

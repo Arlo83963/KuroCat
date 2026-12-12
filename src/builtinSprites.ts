@@ -75,6 +75,7 @@ export function getBuiltinSprite2DSpec(id: string | null | undefined): Sprite2DS
   const spec: Sprite2DSpec = {
     showKuroKeyboard: true,
     breathAmp: id === 'xiaobo' ? 0.022 : 0.026,
+    privacyHidesPaws: true,
     mouse: { bodyShiftRatio: 0.3 },
     layers,
   };
