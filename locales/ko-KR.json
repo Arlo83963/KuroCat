@@ -105,6 +105,7 @@
     "toggle_idle_purr": "대기 꾹꾹이 골골송",
     "toggle_typing_sound": "타이핑·클릭 효과음",
     "toggle_switch_animation": "라오우 교대",
+    "toggle_standoff_sound": "대치 효과음",
     "volume_label": "음량",
     "volume_reset_title": "클릭하여 100%로 초기화",
     "mute_toggle": "음소거",
@@ -326,6 +327,8 @@
     "calico": "삼색이",
     "tuxedo": "턱시도",
     "siamese": "샴 고양이",
+    "xiaobo": "샤오보",
+    "curry": "카레",
     "dafeiyu": "🐳 고래소녀",
     "naiwa": "나이와 개구리"
   },

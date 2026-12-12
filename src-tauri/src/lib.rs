@@ -1924,6 +1924,8 @@ fn should_cancel_handover_stage_on_settings_change(
         && next.render_mode != "2d"
         && !cats::is_non_cat_breed(&next.cat_breed)
         && !cats::is_non_cat_breed(&prev.cat_breed)
+        && !cats::is_2d_only_breed(&next.cat_breed)
+        && !cats::is_2d_only_breed(&prev.cat_breed)
     {
         return false;
     }
@@ -8954,9 +8956,8 @@ fn start_hit_test_loop(
                             "locked" => "locked",
                             _ => "off",
                         };
-                        let use_2d =
-                            s.cat_breed == "dafeiyu"
-                                || (s.render_mode == "2d" && s.cat_breed != "naiwa");
+                        let use_2d = cats::is_2d_only_breed(&s.cat_breed)
+                            || (s.render_mode == "2d" && s.cat_breed != "naiwa");
                         (
                             s.click_through_locked,
                             hf_mode,
@@ -9182,7 +9183,7 @@ fn start_hit_test_loop(
                     _ => "off",
                 };
                 let use_2d = is_win7_ulw
-                    || s.cat_breed == "dafeiyu"
+                    || cats::is_2d_only_breed(&s.cat_breed)
                     || (s.render_mode == "2d" && s.cat_breed != "naiwa");
                 (
                     s.click_through_locked,

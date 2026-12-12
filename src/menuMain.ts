@@ -87,6 +87,7 @@ interface AppSettings {
   autostartAdmin?: boolean;
   catBreed: string;
   laoWuHandover?: boolean;
+  standoffSound?: boolean;
   mcpEnabled: boolean;
   mcpPort: number;
   keyboardLayout: KeyboardLayoutId;
@@ -268,6 +269,7 @@ let settings: AppSettings = {
   autostartAdmin: false,
   catBreed: 'black',
   laoWuHandover: true,
+  standoffSound: true,
   mcpEnabled: true,
   mcpPort: 27420,
   keyboardLayout: isMacPlatform() ? 'macbook' : '65',
@@ -1495,6 +1497,7 @@ function syncUI(): void {
   setToggleSwitch('sw-idle-purr', Boolean(settings.idlePurrEnabled));
   setToggleSwitch('sw-typing-sound', Boolean(settings.typingSoundEnabled));
   setToggleSwitch('sw-switch-animation', settings.laoWuHandover !== false);
+  setToggleSwitch('sw-standoff-sound', settings.standoffSound !== false);
   setToggleSwitch('sw-emotion-hotkeys', settings.expressionHotkeys !== false);
   setToggleSwitch('sw-top', settings.alwaysOnTop);
   setToggleSwitch('sw-yield-fullscreen', Boolean(settings.yieldOnFullscreen));
@@ -2352,6 +2355,9 @@ async function bootstrap(): Promise<void> {
           break;
         case 'toggle-switch-animation':
           void applySettingsPatch({ laoWuHandover: settings.laoWuHandover === false });
+          break;
+        case 'toggle-standoff-sound':
+          void applySettingsPatch({ standoffSound: settings.standoffSound === false });
           break;
         case 'copy-mcp':
           void copyMcpConfig();

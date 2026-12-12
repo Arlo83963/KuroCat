@@ -105,6 +105,7 @@
     "toggle_idle_purr": "Ronroneo al amasar en reposo",
     "toggle_typing_sound": "Sonidos de teclado y ratón",
     "toggle_switch_animation": "Relevo de Lao Wu",
+    "toggle_standoff_sound": "Sonido del duelo",
     "volume_label": "Volumen",
     "volume_reset_title": "Clic para restablecer al 100%",
     "mute_toggle": "Silenciar",
@@ -326,6 +327,8 @@
     "calico": "Calicó",
     "tuxedo": "Gato Esmoquin",
     "siamese": "Siamés",
+    "xiaobo": "Xiaobo",
+    "curry": "Curry",
     "dafeiyu": "🐳 BigFish",
     "naiwa": "Rana Naiwa"
   },

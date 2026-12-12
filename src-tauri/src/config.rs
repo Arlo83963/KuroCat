@@ -12,6 +12,10 @@ fn default_lao_wu_handover() -> bool {
     true
 }
 
+fn default_standoff_sound() -> bool {
+    true
+}
+
 fn default_mcp_enabled() -> bool {
     true
 }
@@ -653,6 +657,9 @@ pub struct AppSettings {
     pub cat_breed: String,
     #[serde(default = "default_lao_wu_handover")]
     pub lao_wu_handover: bool,
+    /// Synthesized growl/hiss during the 2D sprite-cat standoff (小博 ⇄ 咖喱).
+    #[serde(default = "default_standoff_sound")]
+    pub standoff_sound: bool,
     #[serde(default = "default_mcp_enabled")]
     pub mcp_enabled: bool,
     #[serde(default = "default_mcp_port")]
@@ -741,6 +748,7 @@ impl Default for AppSettings {
             autostart_admin: false,
             cat_breed: default_cat_breed(),
             lao_wu_handover: default_lao_wu_handover(),
+            standoff_sound: default_standoff_sound(),
             mcp_enabled: default_mcp_enabled(),
             mcp_port: default_mcp_port(),
             keyboard_layout: default_keyboard_layout(),
@@ -1379,6 +1387,22 @@ mod tests {
             serde_json::from_value(serialized).expect("round-trip should parse");
         assert_eq!(round_tripped.treat_flavor, "salmon");
         assert_eq!(round_tripped.treat_fed_count, 7);
+    }
+
+    #[test]
+    fn standoff_sound_defaults_true_and_round_trips() {
+        let fresh = AppSettings::default();
+        assert!(fresh.standoff_sound);
+        let mut legacy = serde_json::to_value(&fresh).unwrap();
+        legacy.as_object_mut().unwrap().remove("standoffSound");
+        let parsed: AppSettings = serde_json::from_value(legacy).unwrap();
+        assert!(parsed.standoff_sound);
+        let mut off = fresh.clone();
+        off.standoff_sound = false;
+        let saved = serde_json::to_value(&off).unwrap();
+        assert_eq!(saved["standoffSound"].as_bool(), Some(false));
+        let back: AppSettings = serde_json::from_value(saved).unwrap();
+        assert!(!back.standoff_sound);
     }
 
     #[test]

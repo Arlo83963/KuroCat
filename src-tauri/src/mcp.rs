@@ -2489,7 +2489,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "switch_cat",
-            "description": "Switch the active skin displayed on the user's desktop by ID (e.g. 'black', 'ragdoll', 'orange-tabby', 'calico', 'tuxedo', 'siamese', 'dafeiyu', 'naiwa', or any custom ID).",
+            "description": "Switch the active skin displayed on the user's desktop by ID (e.g. 'black', 'ragdoll', 'orange-tabby', 'calico', 'tuxedo', 'siamese', 'xiaobo', 'curry', 'dafeiyu', 'naiwa', or any custom ID).",
             "inputSchema": {
                 "type": "object",
                 "required": ["id"],
@@ -2525,7 +2525,8 @@ fn tool_definitions() -> Value {
                 "type": "object",
                 "properties": {
                     "catBreed": { "type": "string", "description": "Active skin ID to switch to (e.g. 'black', 'ragdoll', 'dafeiyu', 'naiwa', or custom ID)." },
-                    "laoWuHandover": { "type": "boolean", "default": true, "description": "Play the Lao Wu handover animation when switching between built-in 3D cats (default: true)." },
+                    "laoWuHandover": { "type": "boolean", "default": true, "description": "Play the cat-switch animation: the Lao Wu handover between built-in 3D cats, or the 2D standoff between layered 2D cats such as xiaobo / curry (default: true)." },
+                    "standoffSound": { "type": "boolean", "default": true, "description": "Play the synthesized growl/hiss during the 2D cat standoff (default: true)." },
                     "renderMode": { "type": "string", "enum": ["2d", "3d"], "description": "Visual engine mode: '2d' or '3d'." },
                     "collarColor": { "type": "string", "enum": ["none", "red", "blue", "pink", "green"], "description": "Optional collar color (works with both classic bell and fish name tag)." },
                     "nameTagText": { "type": "string", "maxLength": 8, "description": "Custom cat name engraved on the active cat's little fish collar tag (bound per cat; empty string hides the fish tag for this cat)." },
@@ -2806,6 +2807,9 @@ fn execute_tool(
             }
             if let Some(b) = args.get("laoWuHandover").and_then(|v| v.as_bool()) {
                 s.lao_wu_handover = b;
+            }
+            if let Some(b) = args.get("standoffSound").and_then(|v| v.as_bool()) {
+                s.standoff_sound = b;
             }
             if let Some(scale) = args.get("scale").and_then(|v| v.as_f64()) {
                 s.scale = scale.clamp(0.20, 1.50);

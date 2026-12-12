@@ -104,7 +104,8 @@
     "toggle_sound": "Head-Pet Purr Sound",
     "toggle_idle_purr": "Idle Kneading Purr",
     "toggle_typing_sound": "Typing & Click Sounds",
-    "toggle_switch_animation": "Lao Wu Shift Change",
+    "toggle_switch_animation": "Switch Animation",
+    "toggle_standoff_sound": "Standoff Sound",
     "volume_label": "Volume",
     "volume_reset_title": "Click to reset to 100%",
     "mute_toggle": "Mute",
@@ -326,6 +327,8 @@
     "calico": "Calico",
     "tuxedo": "Tuxedo",
     "siamese": "Siamese",
+    "xiaobo": "Xiaobo",
+    "curry": "Curry",
     "dafeiyu": "🐳 BigFish",
     "naiwa": "Naiwa Frog"
   },

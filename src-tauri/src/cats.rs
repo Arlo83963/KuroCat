@@ -516,6 +516,64 @@ pub fn builtin_cats() -> Vec<CatSkinConfig> {
             ..Default::default()
         },
         CatSkinConfig {
+            // Built-in layered 2D (sprite_2d) cat; art ships in src/assets/sprites/xiaobo/.
+            id: "xiaobo".to_string(),
+            name: "小博".to_string(),
+            emoji: Some("🦁".to_string()),
+            builtin: true,
+            fur_color: "#b4b8bd".to_string(),
+            fur_secondary_color: Some("#8e9399".to_string()),
+            outline_color: Some("#3a3d42".to_string()),
+            pattern: Some("tabby".to_string()),
+            stripe_color: Some("#4c5157".to_string()),
+            belly_bib_color: Some("#eceae6".to_string()),
+            ear_outer_color: Some("#b4b8bd".to_string()),
+            ear_inner_color: Some("#d9b3b0".to_string()),
+            tail_color: Some("#b4b8bd".to_string()),
+            tail_fluffy: Some(true),
+            tail_stripes: Some(true),
+            eye_color_top: "#c3cf4a".to_string(),
+            eye_color_bottom: Some("#dfe88a".to_string()),
+            pupil_color: Some("#15160f".to_string()),
+            eye_catchlight: Some(true),
+            nose_color: Some("#b98585".to_string()),
+            arm_color: Some("#b4b8bd".to_string()),
+            paw_color: Some("#eceae6".to_string()),
+            paw_outline_color: Some("#3a3d42".to_string()),
+            accent_color: Some("#c3cf4a".to_string()),
+            accent_side_color: Some("#8e9a2c".to_string()),
+            ..Default::default()
+        },
+        CatSkinConfig {
+            // Built-in layered 2D (sprite_2d) cat; art ships in src/assets/sprites/curry/.
+            id: "curry".to_string(),
+            name: "咖喱".to_string(),
+            emoji: Some("🍛".to_string()),
+            builtin: true,
+            fur_color: "#a18f7b".to_string(),
+            fur_secondary_color: Some("#8a7562".to_string()),
+            outline_color: Some("#3b3027".to_string()),
+            pattern: Some("tabby".to_string()),
+            stripe_color: Some("#4a3c30".to_string()),
+            belly_bib_color: Some("#e2d6c6".to_string()),
+            ear_outer_color: Some("#a18f7b".to_string()),
+            ear_inner_color: Some("#e5aeb0".to_string()),
+            tail_color: Some("#a18f7b".to_string()),
+            tail_fluffy: Some(false),
+            tail_stripes: Some(true),
+            eye_color_top: "#bfcc4e".to_string(),
+            eye_color_bottom: Some("#e0e888".to_string()),
+            pupil_color: Some("#15160f".to_string()),
+            eye_catchlight: Some(true),
+            nose_color: Some("#e8939c".to_string()),
+            arm_color: Some("#a18f7b".to_string()),
+            paw_color: Some("#e2d6c6".to_string()),
+            paw_outline_color: Some("#3b3027".to_string()),
+            accent_color: Some("#e0a85a".to_string()),
+            accent_side_color: Some("#b07a32".to_string()),
+            ..Default::default()
+        },
+        CatSkinConfig {
             id: "dafeiyu".to_string(),
             name: "大肥鱼".to_string(),
             emoji: Some("🐳".to_string()),
@@ -606,6 +664,16 @@ pub fn builtin_cats() -> Vec<CatSkinConfig> {
 
 pub fn is_non_cat_breed(id: &str) -> bool {
     matches!(id, "dafeiyu" | "naiwa")
+}
+
+/// Built-in layered 2D (`sprite_2d`) cats such as 小博 / 咖喱: always rendered by the 2D engine.
+pub fn is_builtin_sprite_breed(id: &str) -> bool {
+    matches!(id, "xiaobo" | "curry")
+}
+
+/// Breeds that must always use the 2D renderer regardless of the global render mode.
+pub fn is_2d_only_breed(id: &str) -> bool {
+    id == "dafeiyu" || is_builtin_sprite_breed(id)
 }
 
 pub fn load_custom_cats() -> Vec<CatSkinConfig> {

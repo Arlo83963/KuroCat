@@ -105,6 +105,7 @@
     "toggle_idle_purr": "Schnurren beim Milchtritt",
     "toggle_typing_sound": "Tipp- & Klickgeräusche",
     "toggle_switch_animation": "Lao Wu Schichtwechsel",
+    "toggle_standoff_sound": "Duell-Sound",
     "volume_label": "Lautstärke",
     "volume_reset_title": "Klicken zum Zurücksetzen auf 100%",
     "mute_toggle": "Stumm",
@@ -326,6 +327,8 @@
     "calico": "Glückskatze",
     "tuxedo": "Tuxedo-Katze",
     "siamese": "Siamkatze",
+    "xiaobo": "Xiaobo",
+    "curry": "Curry",
     "dafeiyu": "🐳 BigFish",
     "naiwa": "Naiwa-Frosch"
   },
