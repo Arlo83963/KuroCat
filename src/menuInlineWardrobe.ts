@@ -288,7 +288,7 @@ function getActiveDim(): '2d' | '3d' {
   if (isWin7UlwActive()) return '2d';
   const breedId = host?.getCatBreed();
   if (breedId === 'naiwa') return '3d';
-  if (breedId === 'dafeiyu') return '2d';
+  if (breedId === 'dafeiyu' || breedId === 'xiaobo' || breedId === 'curry') return '2d';
   const curImp = (wardrobe.importedSkins || []).find((s) => s.id === breedId);
   if (curImp?.hasSprite2D || curImp?.characterKind === 'sprite_2d') return '2d';
   if (

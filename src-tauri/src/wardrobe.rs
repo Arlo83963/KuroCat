@@ -12,6 +12,8 @@ const BUILTIN_CAT_IDS: &[&str] = &[
     "calico",
     "tuxedo",
     "siamese",
+    "xiaobo",
+    "curry",
     "dafeiyu",
     "naiwa",
 ];
@@ -932,7 +934,7 @@ pub fn apply_skin_loadout_in_memory(
         // Naiwa is strictly 3D-only (and DaFeiYu is strictly 2D-only); resolve saved loadout under their native dim!
         let effective_dim = if clean_id == "naiwa" {
             "3d"
-        } else if clean_id == "dafeiyu" {
+        } else if cats::is_2d_only_breed(&clean_id) {
             "2d"
         } else {
             norm_dim

@@ -104,7 +104,8 @@
     "toggle_sound": "摸头呼噜声",
     "toggle_idle_purr": "待机踩奶呼噜声",
     "toggle_typing_sound": "打字键鼠音效",
-    "toggle_switch_animation": "老吴换班",
+    "toggle_switch_animation": "换班动画",
+    "toggle_standoff_sound": "换班音效",
     "volume_label": "声音音量",
     "volume_reset_title": "点击复位 100%",
     "mute_toggle": "静音",
@@ -326,6 +327,8 @@
     "calico": "三花猫",
     "tuxedo": "奶牛猫",
     "siamese": "暹罗猫",
+    "xiaobo": "小博",
+    "curry": "咖喱",
     "dafeiyu": "🐳 大肥鱼",
     "naiwa": "奶蛙"
   },

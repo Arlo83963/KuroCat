@@ -269,11 +269,12 @@ export class PlazaSprite2DRenderer {
     extraRotDeg = 0,
     extraDx = 0,
     extraDy = 0,
+    extraScale = 1,
   ): void {
     const img = this.images.get(key);
     const ref = this.spec?.layers[key];
     if (!img || !ref) return;
-    const scale = ref.scale ?? 1;
+    const scale = (ref.scale ?? 1) * extraScale;
     const px = ((ref.pivotX ?? 0.5) - 0.5) * boxSize;
     const py = ((ref.pivotY ?? 0.5) - 0.5) * boxSize;
     ctx.save();
@@ -325,6 +326,7 @@ export class PlazaSprite2DRenderer {
   /** Layer 3 (in front of keyboard): left & right paws slapping real pressed keys or gripping the desk mouse. */
   public renderPaws(ctx: CanvasRenderingContext2D, state: PlazaSprite2DFrameState): void {
     if (!this.spec) return;
+    if (state.privacyMode && this.spec.privacyHidesPaws && this.images.has('privacy')) return;
     const tf = this.lastTransform ?? this.computeTransform(state);
 
     ctx.save();
@@ -335,7 +337,6 @@ export class PlazaSprite2DRenderer {
     const showKb = this.shouldShowKeyboard();
     const strikeDrop = tf.boxSize * 0.042;
     const safeLeftKeyOx = clampNum(state.leftOffsetX, -tf.boxSize * 0.036, tf.boxSize * 0.036);
-    const safeRightKeyOx = clampNum(state.rightOffsetX, -tf.boxSize * 0.036, tf.boxSize * 0.036);
     const mb = this.mouseBlend;
     const mouseCfg = this.spec.mouse;
     const extraReachX = clampNum(mouseCfg?.reachX ?? 0, -0.35, 0.35) * tf.boxSize * 0.35;
@@ -346,6 +347,13 @@ export class PlazaSprite2DRenderer {
     if (mb > 0.25 && this.images.has('leftPawMouse')) {
       // Tier 1: Author-drawn dedicated mouse-holding paw layer with bounded live mouse delta tracking
       const mRef = this.spec.layers.leftPawMouse;
+      const aim = this.mousePawAim(state, tf);
+      if (aim) {
+        this.drawLayer(ctx, 'leftPawMouse', tf.boxSize, aim.deg, 0, 0, aim.scale);
+        this.drawRightPaw(ctx, state, tf);
+        ctx.restore();
+        return;
+      }
       const baseDeg = mRef?.restDeg ?? 0;
       const clickDeg = mRef?.tapDeg ?? baseDeg - 5;
       const deg = baseDeg + (clickDeg - baseDeg) * this.mousePress;
@@ -379,6 +387,20 @@ export class PlazaSprite2DRenderer {
       this.drawLayer(ctx, 'leftPaw', tf.boxSize, deg, safeLeftKeyOx, this.leftTap * strikeDrop);
     }
 
+    this.drawRightPaw(ctx, state, tf);
+
+    ctx.restore();
+  }
+
+  /** Right front paw: key strikes plus the "thinking" chin-rest pose. */
+  private drawRightPaw(
+    ctx: CanvasRenderingContext2D,
+    state: PlazaSprite2DFrameState,
+    tf: ComputedSpriteTransform,
+  ): void {
+    if (!this.spec) return;
+    const strikeDrop = tf.boxSize * 0.042;
+    const safeRightKeyOx = clampNum(state.rightOffsetX, -tf.boxSize * 0.036, tf.boxSize * 0.036);
     const rpRef = this.spec.layers.rightPaw;
     if (this.rightTap > 0.35 && this.images.has('rightPawDown')) {
       this.drawLayer(ctx, 'rightPawDown', tf.boxSize, 0, safeRightKeyOx, this.rightTap * tf.boxSize * 0.02);
@@ -394,8 +416,43 @@ export class PlazaSprite2DRenderer {
       const dy = this.rightTap * strikeDrop * (1 - ta) + thinkDy;
       this.drawLayer(ctx, 'rightPaw', tf.boxSize, deg, dx, dy);
     }
+  }
 
-    ctx.restore();
+  /**
+   * For skins whose `mouse.pawX/pawY` say where the paw sits in `leftPawMouse`: the rotation and
+   * stretch (around the layer's shoulder pivot) that put that paw on the live desk mouse, in the
+   * sprite's local frame. A click presses the paw a little further down onto the mouse.
+   */
+  private mousePawAim(
+    state: PlazaSprite2DFrameState,
+    tf: ComputedSpriteTransform,
+  ): { deg: number; scale: number } | null {
+    const cfg = this.spec?.mouse;
+    const ref = this.spec?.layers.leftPawMouse;
+    if (!cfg || cfg.pawX == null || cfg.pawY == null || !ref || !state.mouseTarget) return null;
+    if (!this.shouldShowKeyboard()) return null;
+    // Desk mouse -> sprite local frame (undo translate, rotate, scale of the body transform).
+    const gx = state.mouseTarget.x - tf.cx;
+    const gy = state.mouseTarget.y - tf.cy - tf.boxSize * 0.03 + this.mousePress * tf.boxSize * 0.014;
+    const c = Math.cos(-tf.rot);
+    const s = Math.sin(-tf.rot);
+    const tx = (gx * c - gy * s) / tf.sx;
+    const ty = (gx * s + gy * c) / tf.sy;
+    const px = ((ref.pivotX ?? 0.5) - 0.5) * tf.boxSize;
+    const py = ((ref.pivotY ?? 0.5) - 0.5) * tf.boxSize;
+    const v0x = (cfg.pawX - 0.5) * tf.boxSize - px;
+    const v0y = (cfg.pawY - 0.5) * tf.boxSize - py;
+    const v1x = tx - px;
+    const v1y = ty - py;
+    const len0 = Math.hypot(v0x, v0y);
+    if (len0 < 1) return null;
+    let deg = ((Math.atan2(v1y, v1x) - Math.atan2(v0y, v0x)) * 180) / Math.PI;
+    if (deg > 180) deg -= 360;
+    if (deg < -180) deg += 360;
+    return {
+      deg: clampNum(deg, -40, 40),
+      scale: clampNum(Math.hypot(v1x, v1y) / len0, 0.75, 1.6),
+    };
   }
 
   public getCrownAnchor(): { x: number; y: number; tilt: number } {

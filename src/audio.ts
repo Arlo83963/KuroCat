@@ -1807,6 +1807,105 @@ class CatAudio {
     playSyllable(startAt + 0.98, 0.82, 330, 355, 215, 560, 340, 1120, 680, volume * 1.12, true);
   }
 
+  /**
+   * Fully synthesized (no recorded assets) 2D standoff sound: two low, wobbling growls panned
+   * left/right that swell for ~2.6 s, finished by a short hiss burst. Respects the global
+   * sound toggle, master volume and mute, and leaves no persistent nodes behind.
+   */
+  public playStandoffGrowl(durationSec = 3): void {
+    const ctx = this.getReadyContext();
+    if (!ctx) return;
+    try {
+      const out = this.getMasterOutput(ctx);
+      const t0 = ctx.currentTime + 0.02;
+      const growlDur = Math.max(1.2, durationSec - 0.45);
+      const nodes: AudioNode[] = [];
+      const voice = (startAt: number, base: number, pan: number, gainPeak: number) => {
+        const osc = ctx.createOscillator();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(base, startAt);
+        osc.frequency.linearRampToValueAtTime(base * 1.18, startAt + growlDur * 0.7);
+        osc.frequency.linearRampToValueAtTime(base * 0.94, startAt + growlDur);
+        // Throat flutter: ~24 Hz amplitude modulation gives the rolling "rrrr" texture.
+        const flutter = ctx.createOscillator();
+        flutter.type = 'sine';
+        flutter.frequency.setValueAtTime(22 + Math.random() * 5, startAt);
+        const flutterDepth = ctx.createGain();
+        flutterDepth.gain.setValueAtTime(0.5, startAt);
+        const am = ctx.createGain();
+        am.gain.setValueAtTime(0.5, startAt);
+        flutter.connect(flutterDepth);
+        flutterDepth.connect(am.gain);
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(520, startAt);
+        lp.frequency.linearRampToValueAtTime(900, startAt + growlDur * 0.8);
+        lp.Q.value = 3.5;
+        const env = ctx.createGain();
+        env.gain.setValueAtTime(0.0001, startAt);
+        env.gain.exponentialRampToValueAtTime(gainPeak * 0.45, startAt + 0.25);
+        env.gain.linearRampToValueAtTime(gainPeak, startAt + growlDur * 0.8);
+        env.gain.exponentialRampToValueAtTime(0.0001, startAt + growlDur);
+        const panner = typeof ctx.createStereoPanner === 'function' ? ctx.createStereoPanner() : null;
+        osc.connect(am);
+        am.connect(lp);
+        lp.connect(env);
+        if (panner) {
+          panner.pan.value = pan;
+          env.connect(panner);
+          panner.connect(out);
+        } else {
+          env.connect(out);
+        }
+        osc.start(startAt);
+        flutter.start(startAt);
+        osc.stop(startAt + growlDur + 0.05);
+        flutter.stop(startAt + growlDur + 0.05);
+        nodes.push(osc, flutter, flutterDepth, am, lp, env);
+        if (panner) nodes.push(panner);
+
+      };
+      voice(t0, 92, -0.45, 0.075);
+      voice(t0 + 0.35, 118, 0.45, 0.068);
+
+      // Hiss: band-passed white noise burst at the end of the face-off.
+      const hissAt = t0 + growlDur - 0.05;
+      const hissLen = 0.55;
+      const buf = ctx.createBuffer(1, Math.max(1, Math.floor(ctx.sampleRate * hissLen)), ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      const noise = ctx.createBufferSource();
+      noise.buffer = buf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(3600, hissAt);
+      bp.frequency.linearRampToValueAtTime(5200, hissAt + hissLen);
+      bp.Q.value = 0.9;
+      const hissEnv = ctx.createGain();
+      hissEnv.gain.setValueAtTime(0.0001, hissAt);
+      hissEnv.gain.exponentialRampToValueAtTime(0.11, hissAt + 0.03);
+      hissEnv.gain.exponentialRampToValueAtTime(0.0001, hissAt + hissLen);
+      noise.connect(bp);
+      bp.connect(hissEnv);
+      hissEnv.connect(out);
+      noise.start(hissAt);
+      noise.stop(hissAt + hissLen + 0.02);
+      nodes.push(noise, bp, hissEnv);
+      const cleanup = () => {
+        for (const n of nodes) {
+          try {
+            n.disconnect();
+          } catch {
+            // ignore
+          }
+        }
+      };
+      noise.onended = cleanup;
+    } catch {
+      // Never throw on blocked autoplay or missing audio hardware
+    }
+  }
+
   public prewarmHandoverYowl(): void {
     const ctx = this.getReadyContext();
     if (!ctx) return;

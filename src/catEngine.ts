@@ -39,6 +39,7 @@ import { computeBodySpotTransform, computeDesktop2DViewportTransform } from './c
 import { drawGoldenCrown2D } from './fishing2dCrown';
 import { drawSantaHat2D } from './knitting2dSantaHat';
 import { PlazaSprite2DRenderer } from './plazaSprite2dRenderer';
+import { SpriteHandover2D, type SpriteHandoverActor } from './spriteHandover2d';
 import type { Sprite2DPeripheralTheme, Sprite2DSpec } from './wardrobeTypes';
 
 export const LOGICAL_W = 420;
@@ -440,6 +441,9 @@ export class KuroCatEngine {
   private dafeiyu = new DaFeiYuRenderer();
   private readonly animeChibi = new AnimeChibi2DRenderer();
   private readonly plazaSprite2d = new PlazaSprite2DRenderer();
+  private readonly spriteHandover = new SpriteHandover2D();
+  /** Fired once when the 2D sprite standoff face-off begins (used for the synthesized growl). */
+  public onSpriteStandoff: (() => void) | null = null;
   private activePeripheralTheme: Sprite2DPeripheralTheme | null = null;
   private peripheralMouseBadgeImg: HTMLImageElement | null = null;
   private peripheralMouseBadgeUrl = '';
@@ -2017,6 +2021,25 @@ export class KuroCatEngine {
     this.wakeAction();
   }
 
+  /** Plays the 2D newcomer-vs-resident standoff between two layered sprite characters. */
+  public playSpriteHandover(from: SpriteHandoverActor, to: SpriteHandoverActor): void {
+    this.spriteHandover.onStandoffStart = () => this.onSpriteStandoff?.();
+    this.spriteHandover.onReady = () => this.wakeAction();
+    this.spriteHandover.start(from, to);
+    this.wakeAction();
+  }
+
+  public cancelSpriteHandover(): void {
+    if (this.spriteHandover.isActive()) {
+      this.spriteHandover.cancel();
+      this.wakeAction();
+    }
+  }
+
+  public isSpriteHandoverActive(): boolean {
+    return this.spriteHandover.isActive();
+  }
+
   public isPlazaSprite2DActive(): boolean {
     return this.plazaSprite2d.isActive() || this.animeChibi.isActive();
   }
@@ -2942,6 +2965,7 @@ export class KuroCatEngine {
         : mouseAge >= 2120 && mouseAge <= 2280);
     const hasActiveAction =
       now - this.lastActionAt < ACTION_RENDER_AFTER_MS ||
+      this.spriteHandover.isActive() ||
       pawAnimating ||
       dafeiyuAnimating ||
       catBodySettling ||
@@ -6116,6 +6140,41 @@ export class KuroCatEngine {
         thinkAmt: this.thinkAmt,
         thinkPhase: this.thinkPhase,
       };
+
+      if (
+        this.spriteHandover.isActive() &&
+        (peekP > 0.05 || this.privacyMode || this.isDragging || !this.spriteHandover.advance(this.lastDt))
+      ) {
+        this.spriteHandover.cancel();
+      }
+      if (this.spriteHandover.isActive()) {
+        const kbTop = this.kbCenterY - this.kbHeight * 0.5;
+        const seatBox = Math.max(216, Math.min(268, this.catHeight * 1.18));
+        const handoverLayout = {
+          logicalW: this.logicalW,
+          catCenterX: this.catCenterX,
+          kbTop,
+          seatBox,
+          seatCy: kbTop - seatBox * 0.26,
+        };
+        this.spriteHandover.renderBehind(ctx, handoverLayout);
+        if (this.plazaSprite2d.shouldShowKeyboard()) {
+          if (this.tabletActive) {
+            this.drawDrawingTablet(ctx);
+          } else if (this.mouseVisible) {
+            this.drawMiniMouse(ctx);
+          }
+          this.drawKeyboard(ctx);
+          if (!this.tabletActive && this.mouseVisible) this.drawPadClick(ctx);
+        }
+        this.spriteHandover.renderFront(ctx, handoverLayout);
+        if (this.showKeyBubbles && !this.gamepadActive) {
+          this.drawKeyBubbles(ctx);
+          this.drawMouseBadges(ctx);
+        }
+        ctx.restore();
+        return;
+      }
 
       // Layer 1: Custom sprite body (behind mechanical keyboard)
       ctx.save();

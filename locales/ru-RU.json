@@ -105,6 +105,7 @@
     "toggle_idle_purr": "Мурлыканье при разминании лапками",
     "toggle_typing_sound": "Звуки клавиатуры и мыши",
     "toggle_switch_animation": "Смена Лао У",
+    "toggle_standoff_sound": "Звук противостояния",
     "volume_label": "Громкость",
     "volume_reset_title": "Нажмите для сброса на 100%",
     "mute_toggle": "Без звука",
@@ -326,6 +327,8 @@
     "calico": "Трёхцветная",
     "tuxedo": "Кот-смокинг",
     "siamese": "Сиамский",
+    "xiaobo": "Сяобо",
+    "curry": "Карри",
     "dafeiyu": "🐳 BigFish",
     "naiwa": "Лягушка Найва"
   },

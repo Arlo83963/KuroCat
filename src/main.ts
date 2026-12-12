@@ -11,6 +11,7 @@ import {
 } from './tailKeyTypes';
 import type { KuroCatEngine, PeekEdge } from './catEngine';
 import { catAudio } from './audio';
+import { getBuiltinSprite2DSpec, getBuiltinSpriteHandoverPoses, isBuiltinSpriteId } from './builtinSprites';
 import {
   AgentCompanionController,
   computeAgentBubbleAnchor,
@@ -136,6 +137,7 @@ interface AppSettings {
   autostartAdmin?: boolean;
   catBreed: string;
   laoWuHandover?: boolean;
+  standoffSound?: boolean;
   mcpEnabled: boolean;
   mcpPort: number;
   keyboardLayout: KeyboardLayoutId;
@@ -294,6 +296,7 @@ let settings: AppSettings = {
   autostartAdmin: false,
   catBreed: 'black',
   laoWuHandover: true,
+  standoffSound: true,
   mcpEnabled: true,
   mcpPort: 27420,
   keyboardLayout: isMacPlatform() ? 'macbook' : '65',
@@ -927,6 +930,7 @@ function getActiveCustomParts3D(): CustomCatParts2D | null {
 
 function isActiveOpenCharacter(id?: string): boolean {
   const targetId = id || settings.catBreed || 'black';
+  if (isBuiltinSpriteId(targetId)) return true;
   const entry = wardrobeState.importedSkins.find((s) => s.id === targetId);
   if (!entry) return false;
   return Boolean(
@@ -940,7 +944,13 @@ function isActiveOpenCharacter(id?: string): boolean {
 }
 
 function getActivePlazaSprite2D(): Sprite2DSpec | null {
-  const curId = settings.catBreed || 'black';
+  return getSprite2DSpecFor(settings.catBreed || 'black');
+}
+
+/** Layered 2D spec for a built-in sprite cat (小博 / 咖喱) or an imported Plaza `sprite_2d` skin. */
+function getSprite2DSpecFor(curId: string): Sprite2DSpec | null {
+  const builtin = getBuiltinSprite2DSpec(curId);
+  if (builtin) return builtin;
   const entry = wardrobeState.importedSkins.find((s) => s.id === curId);
   if (!entry?.hasSprite2D && entry?.characterKind !== 'sprite_2d') return null;
   const cached = wardrobeAssetsCache.get(curId);
@@ -2798,6 +2808,8 @@ function wants3DNow(): boolean {
   }
   // Naiwa is strictly 3D-only (always uses 3D engine even when global renderMode is '2d')
   if (settings.catBreed === 'naiwa') return true;
+  // Built-in layered 2D cats (小博 / 咖喱) are strictly 2D.
+  if (isBuiltinSpriteId(settings.catBreed)) return false;
   const activeImported = wardrobeState.importedSkins.find((s) => s.id === settings.catBreed);
   if (activeImported?.hasSprite2D || activeImported?.characterKind === 'sprite_2d') {
     return false;
@@ -3047,6 +3059,36 @@ function ensureEngine2D(): Promise<KuroCatEngine | null> {
       loading2dPromise = null;
     });
   return loading2dPromise;
+}
+
+/**
+ * 2D standoff when switching between two layered sprite cats (e.g. 小博 ⇄ 咖喱) while the 2D
+ * engine is on screen. Controlled by the same "switch animation" toggle as the 3D handover.
+ */
+function maybePlaySpriteHandover(
+  breedChanged: boolean,
+  allowHandover: boolean,
+  prevCatId: string | null,
+  nextCatId: string,
+  nextSpec: Sprite2DSpec | null,
+): void {
+  if (!engine) return;
+  if (!breedChanged || !allowHandover || !prevCatId || !nextSpec || active3d || wants3DNow()) {
+    if (breedChanged) engine.cancelSpriteHandover();
+    return;
+  }
+  const prevSpec = isNonCatBreedId(prevCatId) ? null : getSprite2DSpecFor(prevCatId);
+  if (!prevSpec || prevSpec.animeChibi?.enabled || nextSpec.animeChibi?.enabled) {
+    engine.cancelSpriteHandover();
+    return;
+  }
+  engine.onSpriteStandoff = () => {
+    if (settings.standoffSound !== false) catAudio.playStandoffGrowl(3);
+  };
+  engine.playSpriteHandover(
+    { spec: prevSpec, poses: getBuiltinSpriteHandoverPoses(prevCatId) },
+    { spec: nextSpec, poses: getBuiltinSpriteHandoverPoses(nextCatId) },
+  );
 }
 
 function activateRenderEngine(): void {
@@ -3728,6 +3770,7 @@ function syncMenuUI(): void {
 
   ensureWardrobeAssetsLoaded();
   const plazaSprite2d = isNonCatBreedId(nextCatId) ? null : getActivePlazaSprite2D();
+  maybePlaySpriteHandover(breedChanged, allowHandover, prevCatId, nextCatId, plazaSprite2d);
   engine?.setPlazaSprite2D(plazaSprite2d);
   engine3d?.setPlazaCustomCharacter(isNonCatBreedId(nextCatId) ? null : getActivePlaza3DCharacter());
   const isOpen2d = Boolean(plazaSprite2d) || nextIsOpenChar;
@@ -4624,26 +4667,33 @@ async function bootstrap(): Promise<void> {
         }
         const vk = mapCodeToVk(e);
         if (vk && engine3d) engine3d.onKeyDown(vk, e.repeat, false);
+        if (vk && engine && !active3d) engine.onKeyDown(vk, e.repeat, false);
       });
       window.addEventListener('keyup', (e) => {
         if (cafeModeActive) return;
         const vk = mapCodeToVk(e);
         if (vk && engine3d) engine3d.onKeyUp(vk);
+        if (vk && engine && !active3d) engine.onKeyUp(vk);
       });
       const isInsideOverlayUi = (target: EventTarget | null): boolean =>
         Boolean(target instanceof HTMLElement && target.closest('#update-toast, #cafe-top-bar'));
       window.addEventListener('pointermove', (e) => {
+        if (engine && !active3d && !cafeModeActive) {
+          engine.onGlobalMouseMove(e.clientX / Math.max(1, window.innerWidth), e.clientY / Math.max(1, window.innerHeight));
+        }
         if (!engine3d || cafeModeActive || isInsideOverlayUi(e.target)) return;
         const nx = e.clientX / Math.max(1, window.innerWidth);
         const ny = e.clientY / Math.max(1, window.innerHeight);
         engine3d.onGlobalMouseMove(nx, ny);
       });
       window.addEventListener('mousedown', (e) => {
+        if (engine && !active3d && !cafeModeActive) engine.onMouseDown(e.button === 2 ? 'right' : 'left');
         if (!engine3d || cafeModeActive || isInsideOverlayUi(e.target)) return;
         if (e.button === 0) engine3d.onMouseDown('left');
         if (e.button === 2) engine3d.onMouseDown('right');
       });
       window.addEventListener('mouseup', (e) => {
+        if (engine && !active3d && !cafeModeActive) engine.onMouseUp(e.button === 2 ? 'right' : 'left');
         if (!engine3d || cafeModeActive || isInsideOverlayUi(e.target)) return;
         if (e.button === 0) engine3d.onMouseUp('left');
         if (e.button === 2) engine3d.onMouseUp('right');
@@ -4652,6 +4702,13 @@ async function bootstrap(): Promise<void> {
         if (!engine3d || fishingSnapshot.active || cafeModeActive || isInsideOverlayUi(e.target)) return;
         engine3d.onCatTapAtClientPoint(e.clientX, e.clientY);
       });
+      (window as unknown as Record<string, unknown>).__kurocatDev2d = {
+        setCat: (id: string) => {
+          settings.catBreed = id;
+          syncMenuUI();
+        },
+        engine: () => engine,
+      };
       if (q.get('cafe') === '1') {
         void startCafeDesktop();
       }

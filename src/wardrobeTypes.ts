@@ -43,6 +43,13 @@ export interface Sprite2DMouseSpec {
   bodyShiftRatio?: number;
   /** Extra rotation degrees applied to leftPaw when gripping mouse without a custom leftPawMouse layer (default 14). */
   tiltDeg?: number;
+  /**
+   * Where the paw sits inside the `leftPawMouse` layer (fractions of the layer box). When set, the
+   * renderer swings and stretches that layer around its shoulder pivot so this point lands on the
+   * live desk mouse (it follows moves and clicks) instead of only nudging the layer.
+   */
+  pawX?: number;
+  pawY?: number;
 }
 
 export type PeripheralKeyboardTheme = 'default' | 'foundation_rgb';
@@ -74,6 +81,8 @@ export interface Sprite2DSpec {
   canvasWidth?: number;
   canvasHeight?: number;
   breathAmp?: number;
+  /** When the `privacy` layer already draws the front paws (covering the eyes), skip the regular paw layers. */
+  privacyHidesPaws?: boolean;
   mouse?: Sprite2DMouseSpec;
   animeChibi?: Sprite2DAnimeChibiSpec;
   peripheralTheme?: Sprite2DPeripheralTheme;
