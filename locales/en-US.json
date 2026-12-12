@@ -314,7 +314,15 @@
     "skill_installing": "Downloading & verifying skill…",
     "skill_install_ok": "Installed \"{name}\" ({source})",
     "skill_install_failed": "Skill install failed. Check code or network.",
-    "skill_open_btn": "Open Panel"
+    "skill_open_btn": "Open Panel",
+    "outfit_title": "Outfits",
+    "outfit_random": "Random",
+    "outfit_clear": "Undress",
+    "outfit_top": "Top",
+    "outfit_head": "Head",
+    "outfit_neck": "Neck",
+    "outfit_tail": "Tail",
+    "outfit_none": "None"
   },
   "privacy": {
     "keys_hidden": "🔒 Password entry · keys hidden",

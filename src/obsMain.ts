@@ -6,6 +6,8 @@ import {
   type TailKeyMode,
 } from './catEngine';
 import { catAudio } from './audio';
+import { getBuiltinSprite2DSpec, isBuiltinSpriteId } from './builtinSprites';
+import { spriteSpecSupports } from './plazaSprite2dRenderer';
 import {
   AgentCompanionController,
   computeAgentBubbleAnchor,
@@ -48,6 +50,7 @@ import {
   type CommunitySlotAccessory,
   type CustomCatParts2D,
   type CustomSlotAccessory,
+  type Sprite2DOutfitSelection,
   type Sprite2DSpec,
   type WardrobeSkinAssets,
   type WardrobeState,
@@ -89,6 +92,7 @@ function parseChromaColor(raw: string | null | undefined): LiveChromaColor | nul
 
 interface ObsAppSettings {
   scale?: number;
+  spriteOutfits?: Record<string, Sprite2DOutfitSelection>;
   showKeyBubbles?: boolean;
   catBreed?: string;
   laoWuHandover?: boolean;
@@ -395,6 +399,7 @@ function hasAnyActiveObsWardrobeAccessory(lo: AccessoryLoadout): boolean {
 
 function isObsOpenCharacter(id?: string | null): boolean {
   const targetId = id || getActiveObsBreedId();
+  if (isBuiltinSpriteId(targetId)) return true;
   const entry = (wardrobeState.importedSkins || []).find((s) => s.id === targetId);
   if (!entry) return false;
   return Boolean(
@@ -424,6 +429,8 @@ function getActiveObsCustomParts3D(breedId: string): CustomCatParts2D | null {
 }
 
 function getActiveObsPlazaSprite2D(breedId: string): Sprite2DSpec | null {
+  const builtin = getBuiltinSprite2DSpec(breedId);
+  if (builtin) return builtin;
   const entry = (wardrobeState.importedSkins || []).find((s) => s.id === breedId);
   if (!entry?.hasSprite2D && entry?.characterKind !== 'sprite_2d') return null;
   const cached = wardrobeAssetsCache.get(breedId);
@@ -605,7 +612,9 @@ function ensureObsWardrobeAssetsLoaded(activeBreedId: string): void {
 
   const activeCat = catList.find((c) => c.id === activeBreedId) ?? catList[0];
   const lo = getEffectiveObsWardrobeLoadout(activeBreedId);
-  const needsOverlayHeadset = computeObsHeadphonesOn(activeCat) && Boolean(curSkin?.hasCustomParts2D);
+  const needsOverlayHeadset =
+    computeObsHeadphonesOn(activeCat) &&
+    (Boolean(curSkin?.hasCustomParts2D) || spriteSpecSupports(getBuiltinSprite2DSpec(activeBreedId), 'headset'));
   if ((hasAnyActiveObsWardrobeAccessory(lo) || needsOverlayHeadset) && !wardrobeAccMod) {
     void loadWardrobeAccModule().then(() => {
       applyState();
@@ -655,6 +664,38 @@ function applyIncomingWardrobeState(next: WardrobeState, triggerApply: boolean):
     applyState();
   }
 }
+
+// Worn accessories / headset on a built-in or Plaza sprite cat that declares head / neck anchors.
+engine.onRenderSpriteAccessories = (ctx) => {
+  if (!wardrobeAccMod) return;
+  const breedId = getActiveObsBreedId();
+  if (isNonCatBreedId(breedId)) return;
+  const activeCat = catList.find((c) => c.id === breedId) ?? catList[0];
+  const wantsAccessories = engine.spriteSupports('accessories');
+  const wantsHeadset = computeObsHeadphonesOn(activeCat) && engine.spriteSupports('headset');
+  if (!wantsAccessories && !wantsHeadset) return;
+  const lo: AccessoryLoadout = wantsAccessories
+    ? {
+        ...filterObsWardrobeLoadoutForBreed(breedId, getRenderObsWardrobeLoadout(breedId)),
+        headset: wantsHeadset,
+      }
+    : { ...createEmptyLoadout(), headset: true };
+  if (!hasAnyActiveObsWardrobeAccessory(lo) && !lo.headset) return;
+  const head = engine.getSpriteAnchorFrame('head');
+  if (!head) return;
+  const neck = engine.getSpriteAnchorFrame('neck');
+  const now = performance.now();
+  const dt = Math.min(0.05, Math.max(0, (now - wardrobe2dLastTs) / 1000));
+  wardrobe2dLastTs = now;
+  wardrobe2dPhase = (wardrobe2dPhase + dt) % 628;
+  wardrobeAccMod.drawAccessories2DOnSprite(
+    ctx,
+    lo,
+    wardrobe2dPhase,
+    { x: head.x, y: head.y, rot: head.rot, scale: engine.getSpriteHeadScale() },
+    neck ? { x: neck.x, y: neck.y, rot: neck.rot, halfWidth: neck.width * 0.5 } : null,
+  );
+};
 
 engine.onAfterRender = () => {
   const ctx = canvas.getContext('2d');
@@ -1032,7 +1073,7 @@ function computeObsGamepadOn(_activeCat: CatSkinConfig | undefined): boolean {
 }
 
 function wantsObs3D(activeCat: CatSkinConfig | undefined, mode: ObsRenderMode): boolean {
-  if (webglBlocked || activeCat?.id === 'dafeiyu') return false;
+  if (webglBlocked || activeCat?.id === 'dafeiyu' || isBuiltinSpriteId(activeCat?.id)) return false;
   if (activeCat?.id === 'naiwa') return true;
   const activeImported = activeCat
     ? (wardrobeState.importedSkins || []).find((s) => s.id === activeCat.id)
@@ -1223,6 +1264,9 @@ function applyState(): void {
   ensureObsWardrobeAssetsLoaded(nextObsId);
   const plazaSprite2d = isNonCatBreedId(nextObsId) ? null : getActiveObsPlazaSprite2D(nextObsId);
   engine.setPlazaSprite2D(plazaSprite2d);
+  const obsOutfit: Sprite2DOutfitSelection = { ...(currentSettings.spriteOutfits?.[nextObsId] ?? {}) };
+  if (isObsSantaHatActive()) obsOutfit.head = null;
+  engine.setSpriteOutfit(plazaSprite2d ? obsOutfit : null);
   const isOpenObs = Boolean(plazaSprite2d) || isObsOpenCharacter(nextObsId);
   const wasOpenObs = Boolean(prevObsId && isObsOpenCharacter(prevObsId));
   if (
@@ -1269,7 +1313,12 @@ function applyState(): void {
       : rawHeadphonesOn && !hasParts2d;
   engine.setHeadphones(useNative2dHeadset);
   engine.setSantaHatVisible(isObsSantaHatActive());
-  engine.setNameTag(isOpenObs || hasPlazaNeck2d ? { enabled: false, name: '' } : nameTagCfg);
+  const spriteCollarObs = spriteSpecSupports(plazaSprite2d, 'collar');
+  engine.setNameTag(
+    (isOpenObs && !spriteCollarObs) || hasPlazaNeck2d || (plazaSprite2d && obsOutfit.neck)
+      ? { enabled: false, name: '' }
+      : nameTagCfg,
+  );
   engine.setTabletActive(computeObsTabletOn(activeCat));
   engine.setGamepadActive(computeObsGamepadOn(activeCat));
   if (!currentSettings.trackpadEnabled) lastPadPoints = [];

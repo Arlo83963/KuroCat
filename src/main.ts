@@ -12,6 +12,7 @@ import {
 import type { KuroCatEngine, PeekEdge } from './catEngine';
 import { catAudio } from './audio';
 import { getBuiltinSprite2DSpec, getBuiltinSpriteHandoverPoses, isBuiltinSpriteId } from './builtinSprites';
+import { spriteSpecSupports, type SpriteNativeFeature } from './plazaSprite2dRenderer';
 import {
   AgentCompanionController,
   computeAgentBubbleAnchor,
@@ -70,6 +71,7 @@ import {
   type CommunitySlotAccessory,
   type CustomCatParts2D,
   type CustomSlotAccessory,
+  type Sprite2DOutfitSelection,
   type Sprite2DSpec,
   type WardrobeSkinAssets,
   type WardrobeState,
@@ -138,6 +140,8 @@ interface AppSettings {
   catBreed: string;
   laoWuHandover?: boolean;
   standoffSound?: boolean;
+  /** Worn outfit part per slot, per built-in sprite cat (e.g. { xiaobo: { top: 'ny-hoodie-top' } }). */
+  spriteOutfits?: Record<string, Sprite2DOutfitSelection>;
   mcpEnabled: boolean;
   mcpPort: number;
   keyboardLayout: KeyboardLayoutId;
@@ -947,6 +951,19 @@ function getActivePlazaSprite2D(): Sprite2DSpec | null {
   return getSprite2DSpecFor(settings.catBreed || 'black');
 }
 
+/** Outfit parts the active sprite cat wears; a crown / Santa hat replaces any head part. */
+function currentSpriteOutfit(catId: string = settings.catBreed): Sprite2DOutfitSelection {
+  const sel: Sprite2DOutfitSelection = { ...(settings.spriteOutfits?.[catId] ?? {}) };
+  if (isGoldenCrownActive() || isSantaHatActive()) sel.head = null;
+  return sel;
+}
+
+/** Does the active layered sprite declare a native 2D extra (accessories, collar, headset, fishing)? */
+function activeSpriteSupports(feature: SpriteNativeFeature): boolean {
+  if (isNonCatBreedId(settings.catBreed)) return false;
+  return spriteSpecSupports(getActivePlazaSprite2D(), feature);
+}
+
 /** Layered 2D spec for a built-in sprite cat (小博 / 咖喱) or an imported Plaza `sprite_2d` skin. */
 function getSprite2DSpecFor(curId: string): Sprite2DSpec | null {
   const builtin = getBuiltinSprite2DSpec(curId);
@@ -1117,7 +1134,8 @@ function ensureWardrobeAssetsLoaded(): void {
   }
 
   const lo = getEffectiveWardrobeLoadout();
-  const needsOverlayHeadset = shouldWearHeadphonesNow() && Boolean(curSkin?.hasCustomParts2D);
+  const needsOverlayHeadset =
+    shouldWearHeadphonesNow() && (Boolean(curSkin?.hasCustomParts2D) || activeSpriteSupports('headset'));
   if ((hasAnyActiveWardrobeAccessory(lo) || needsOverlayHeadset) && !wardrobeAccMod) {
     void loadWardrobeAccModule().then(() => {
       if (active3d && engine3d) syncEngine3DState();
@@ -1158,7 +1176,43 @@ function renderWardrobe2DPass(
   }
 }
 
+/** Worn accessories / headset on a layered sprite cat, placed from the skin's head and neck anchors. */
+function renderSpriteAccessories2D(ctx: CanvasRenderingContext2D, target: KuroCatEngine): void {
+  if (!wardrobeAccMod || isNonCatBreedId(settings.catBreed)) return;
+  const wantsAccessories = target.spriteSupports('accessories');
+  const wantsHeadset = shouldWearHeadphonesNow() && target.spriteSupports('headset');
+  if (!wantsAccessories && !wantsHeadset) return;
+  const worn = getRenderWardrobeLoadout();
+  const lo: AccessoryLoadout = wantsAccessories
+    ? { ...worn, headset: wantsHeadset }
+    : {
+        ...createEmptyLoadout(),
+        headset: true,
+        customSlotAccessories: worn.customSlotAccessories?.headset
+          ? { headset: worn.customSlotAccessories.headset }
+          : undefined,
+        transforms: worn.transforms,
+      };
+  if (!hasAnyActiveWardrobeAccessory(lo) && !lo.headset) return;
+  const head = target.getSpriteAnchorFrame('head');
+  if (!head) return;
+  const neck = target.getSpriteAnchorFrame('neck');
+  const now = performance.now();
+  const dt = Math.min(0.05, Math.max(0, (now - wardrobe2dLastTs) / 1000));
+  wardrobe2dLastTs = now;
+  wardrobe2dPhase = (wardrobe2dPhase + dt) % 628;
+  wardrobeAccMod.drawAccessories2DOnSprite(
+    ctx,
+    lo,
+    wardrobe2dPhase,
+    { x: head.x, y: head.y, rot: head.rot, scale: target.getSpriteHeadScale() },
+    neck ? { x: neck.x, y: neck.y, rot: neck.rot, halfWidth: neck.width * 0.5 } : null,
+    () => (target as unknown as { wakeAction?: () => void }).wakeAction?.(),
+  );
+}
+
 function attachEngine2DAfterRender(target: KuroCatEngine): void {
+  target.onRenderSpriteAccessories = (ctx) => renderSpriteAccessories2D(ctx, target);
   target.onRenderFishingCatOverlay = (ctx, fishingActive) => {
     renderWardrobe2DPass(ctx, target, {
       inCatSpace: true,
@@ -1421,6 +1475,8 @@ function buildFishingCallbacks(): DesktopFishingCallbacks {
       requestFishingWindowDrag?.();
     },
     hasCustomHeadAccessory() {
+      // A worn outfit hat on a sprite cat replaces the fishing straw hat too.
+      if (getActivePlazaSprite2D() && currentSpriteOutfit().head) return true;
       if (!isPlazaAccessorySlotSupportedForBreed(settings.catBreed, 'headTop')) return false;
       return hasPlazaHeadTop(getEffectiveWardrobeLoadout());
     },
@@ -2937,10 +2993,12 @@ function syncEngine2DState(): void {
   ensureWardrobeAssetsLoaded();
   const plazaSprite2d = isNonCatBreedId(nextCatId) ? null : getActivePlazaSprite2D();
   engine.setPlazaSprite2D(plazaSprite2d);
+  engine.setSpriteOutfit(plazaSprite2d ? currentSpriteOutfit(nextCatId) : null);
   const isOpen2d = Boolean(plazaSprite2d) || isActiveOpenCharacter(nextCatId);
   const effectiveAcc2d = getRenderWardrobeLoadout();
   const hasParts2d = Boolean(getActiveCustomParts2D());
   const hasPlazaNeck2d = Boolean(
+    currentSpriteOutfit().neck ||
     effectiveAcc2d.neck ||
       effectiveAcc2d.customSlotAccessories?.neck?.dataUrl ||
       effectiveAcc2d.customSlotMeta?.neck ||
@@ -2957,7 +3015,7 @@ function syncEngine2DState(): void {
       : shouldWearHeadphonesNow() && !hasParts2d;
   engine.setHeadphones(useNative2dHeadset);
   engine.setNameTag(
-    isOpen2d || hasPlazaNeck2d
+    (isOpen2d && !spriteSpecSupports(plazaSprite2d, 'collar')) || hasPlazaNeck2d
       ? { enabled: false, name: '' }
       : buildNameTagConfigForCat({
           catId: activeCat?.id ?? settings.catBreed,
@@ -3772,11 +3830,13 @@ function syncMenuUI(): void {
   const plazaSprite2d = isNonCatBreedId(nextCatId) ? null : getActivePlazaSprite2D();
   maybePlaySpriteHandover(breedChanged, allowHandover, prevCatId, nextCatId, plazaSprite2d);
   engine?.setPlazaSprite2D(plazaSprite2d);
+  engine?.setSpriteOutfit(plazaSprite2d ? currentSpriteOutfit(nextCatId) : null);
   engine3d?.setPlazaCustomCharacter(isNonCatBreedId(nextCatId) ? null : getActivePlaza3DCharacter());
   const isOpen2d = Boolean(plazaSprite2d) || nextIsOpenChar;
   const effectiveAcc2d = getRenderWardrobeLoadout();
   const hasParts2d = Boolean(getActiveCustomParts2D());
   const hasPlazaNeck2d = Boolean(
+    currentSpriteOutfit().neck ||
     effectiveAcc2d.neck ||
       effectiveAcc2d.customSlotAccessories?.neck?.dataUrl ||
       effectiveAcc2d.customSlotMeta?.neck ||
@@ -3793,7 +3853,7 @@ function syncMenuUI(): void {
       : shouldWearHeadphonesNow() && !hasParts2d;
   engine?.setHeadphones(useNative2dHeadset);
   engine?.setNameTag(
-    isOpen2d || hasPlazaNeck2d
+    (isOpen2d && !spriteSpecSupports(plazaSprite2d, 'collar')) || hasPlazaNeck2d
       ? { enabled: false, name: '' }
       : buildNameTagConfigForCat({
           catId: activeCat?.id ?? settings.catBreed,
@@ -4705,6 +4765,15 @@ async function bootstrap(): Promise<void> {
       (window as unknown as Record<string, unknown>).__kurocatDev2d = {
         setCat: (id: string) => {
           settings.catBreed = id;
+          syncMenuUI();
+        },
+        setSettings: (patch: Partial<typeof settings>) => {
+          Object.assign(settings, patch);
+          syncMenuUI();
+        },
+        setAccessories: (lo: Partial<AccessoryLoadout>) => {
+          wardrobeState.activeAccessories = { ...createEmptyLoadout(), ...lo };
+          ensureWardrobeAssetsLoaded();
           syncMenuUI();
         },
         engine: () => engine,

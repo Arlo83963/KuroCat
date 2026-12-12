@@ -1676,6 +1676,47 @@ export function drawAccessories2D(
 
   const wake2d = typeof raw.wakeAction === 'function' ? () => raw.wakeAction?.() : undefined;
 
+  drawWornAccessories2D(ctx, loadout, timeSec, hasCustom2DParts, wake2d, {
+    neckX: neck.x + purrShift,
+    neckY: neck.y,
+    neckAngle,
+    neckHw,
+    neckTurnX,
+    headX: head.x + purrShift + turnX * 0.35,
+    headY: head.y,
+    tilt,
+    turnX,
+    scale: 1,
+    peekP,
+  });
+  ctx.restore();
+}
+
+/** Where worn accessories sit: the live neck crease and head centre (logical px) plus a size factor. */
+interface WornAccessoryFrame {
+  neckX: number;
+  neckY: number;
+  neckAngle: number;
+  /** Neck half width at the collar line, before `scale`. */
+  neckHw: number;
+  neckTurnX: number;
+  headX: number;
+  headY: number;
+  tilt: number;
+  turnX: number;
+  /** Head size relative to the parametric 2D cat. */
+  scale: number;
+  peekP: number;
+}
+
+function drawWornAccessories2D(
+  ctx: CanvasRenderingContext2D,
+  loadout: AccessoryLoadout,
+  timeSec: number,
+  hasCustom2DParts: boolean,
+  wake2d: (() => void) | undefined,
+  f: WornAccessoryFrame,
+): void {
   // 1) Neckwear (snugly hugs the live neck crease, plus per-slot X/Y/scale transform!)
   const customNeck = loadout.customSlotAccessories?.neck;
   const communityNeckSpec = loadout.communitySlotAccessories?.neck?.spec;
@@ -1683,32 +1724,33 @@ export function drawAccessories2D(
     communityNeckSpec?.mode === 'sticker_2d'
       ? communityNeckSpec.sticker?.dataUrl || communityNeckSpec.sticker?.url || ''
       : '';
-  if ((customNeck?.dataUrl || communityNeckUrl || loadout.neck) && peekP < 0.35) {
+  if ((customNeck?.dataUrl || communityNeckUrl || loadout.neck) && f.peekP < 0.35) {
     const nt = getSlotTransform(loadout, 'neck');
     ctx.save();
-    ctx.translate(neck.x + purrShift + nt.x * 46, neck.y - nt.y * 42);
-    ctx.rotate(neckAngle);
-    ctx.scale(nt.scale, nt.scale);
+    ctx.translate(f.neckX + nt.x * 46 * f.scale, f.neckY - nt.y * 42 * f.scale);
+    ctx.rotate(f.neckAngle);
+    ctx.scale(nt.scale * f.scale, nt.scale * f.scale);
     if (customNeck?.dataUrl) {
-      drawCustomImage2D(ctx, customNeck.dataUrl, neckTurnX * 0.4, 4, 54, wake2d);
+      drawCustomImage2D(ctx, customNeck.dataUrl, f.neckTurnX * 0.4, 4, 54, wake2d);
     } else if (communityNeckUrl) {
       const sMult = communityNeckSpec?.sticker?.scale ?? 1;
       const ox = (communityNeckSpec?.sticker?.offsetX ?? 0) * 60;
       const oy = -(communityNeckSpec?.sticker?.offsetY ?? 0) * 60;
-      drawCustomImage2D(ctx, communityNeckUrl, neckTurnX * 0.4 + ox, 4 + oy, 54 * sMult, wake2d);
+      drawCustomImage2D(ctx, communityNeckUrl, f.neckTurnX * 0.4 + ox, 4 + oy, 54 * sMult, wake2d);
     } else if (loadout.neck) {
       const meta = getAccessoryMeta(loadout.neck);
       const col = loadout.neckColor || meta?.defaultColor || '#d93b48';
       const acc = loadout.neckAccent || meta?.defaultAccent || '#f5c842';
-      drawNeck2D(ctx, loadout.neck, col, acc, neckHw, neckTurnX);
+      drawNeck2D(ctx, loadout.neck, col, acc, f.neckHw, f.neckTurnX);
     }
     ctx.restore();
   }
 
   // 2) Head-mounted accessories (headset + face + headTop + legacy customSticker)
   ctx.save();
-  ctx.translate(head.x + purrShift + turnX * 0.35, head.y);
-  ctx.rotate(tilt);
+  ctx.translate(f.headX, f.headY);
+  ctx.rotate(f.tilt);
+  ctx.scale(f.scale, f.scale);
 
   const customHeadset = loadout.customSlotAccessories?.headset;
   if (customHeadset?.dataUrl) {
@@ -1736,7 +1778,7 @@ export function drawAccessories2D(
   if (customFace?.dataUrl) {
     const ft = getSlotTransform(loadout, 'face');
     ctx.save();
-    ctx.translate(turnX * 0.5 + ft.x * 48, -ft.y * 44);
+    ctx.translate(f.turnX * 0.5 + ft.x * 48, -ft.y * 44);
     ctx.scale(ft.scale, ft.scale);
     drawCustomImage2D(ctx, customFace.dataUrl, 0, 2, 46, wake2d);
     ctx.restore();
@@ -1746,14 +1788,14 @@ export function drawAccessories2D(
     const ox = (communityFaceSpec?.sticker?.offsetX ?? 0) * 60;
     const oy = -(communityFaceSpec?.sticker?.offsetY ?? 0) * 60;
     ctx.save();
-    ctx.translate(turnX * 0.5 + ft.x * 48, -ft.y * 44);
+    ctx.translate(f.turnX * 0.5 + ft.x * 48, -ft.y * 44);
     ctx.scale(ft.scale, ft.scale);
     drawCustomImage2D(ctx, communityFaceUrl, ox, 2 + oy, 46 * sMult, wake2d);
     ctx.restore();
   } else if (loadout.face) {
     const ft = getSlotTransform(loadout, 'face');
     ctx.save();
-    ctx.translate(turnX * 0.5 + ft.x * 48, -ft.y * 44);
+    ctx.translate(f.turnX * 0.5 + ft.x * 48, -ft.y * 44);
     ctx.scale(ft.scale, ft.scale);
     drawFace2D(ctx, loadout.face, 0);
     ctx.restore();
@@ -1812,7 +1854,43 @@ export function drawAccessories2D(
   }
 
   ctx.restore();
-  ctx.restore();
+}
+
+/**
+ * Worn accessories on a layered `sprite_2d` character, placed from the skin's head / neck anchors
+ * (logical px). Neckwear is skipped when the skin declares no neck anchor.
+ */
+export function drawAccessories2DOnSprite(
+  ctx: CanvasRenderingContext2D,
+  loadout: AccessoryLoadout,
+  timeSec: number,
+  head: { x: number; y: number; rot: number; scale: number },
+  neck: { x: number; y: number; rot: number; halfWidth: number } | null,
+  onImageReady?: () => void,
+): void {
+  const neckless: AccessoryLoadout = neck
+    ? loadout
+    : {
+        ...loadout,
+        neck: null,
+        customSlotAccessories: { ...loadout.customSlotAccessories, neck: null },
+        communitySlotAccessories: { ...loadout.communitySlotAccessories, neck: null },
+      };
+  // `true`: a sprite has no native headset, so the overlay headset is always the one drawn.
+  drawWornAccessories2D(ctx, neckless, timeSec, true, onImageReady, {
+    neckX: neck?.x ?? head.x,
+    neckY: neck?.y ?? head.y,
+    neckAngle: neck?.rot ?? head.rot,
+    // Neckwear art is sized for the parametric cat's ~52 px neck; keep its own width there.
+    neckHw: neck ? clampNum(neck.halfWidth / Math.max(0.5, head.scale), 34, 72) : 52,
+    neckTurnX: 0,
+    headX: head.x,
+    headY: head.y,
+    tilt: head.rot,
+    turnX: 0,
+    scale: head.scale,
+    peekP: 0,
+  });
 }
 
 function drawHeadTop2D(

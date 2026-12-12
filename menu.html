@@ -298,6 +298,32 @@
                 当前角色暂不支持猫咪专属项圈与饰品
               </div>
 
+              <div class="sprite-outfit-block hidden" id="sprite-outfit-block">
+                <div class="setting-row">
+                  <span class="setting-label" data-i18n="menu.outfit_title">换装搭配</span>
+                  <span class="sprite-outfit-actions">
+                    <button class="sprite-outfit-action" id="sprite-outfit-random" type="button" data-i18n="menu.outfit_random">随机搭配</button>
+                    <button class="sprite-outfit-action" id="sprite-outfit-clear" type="button" data-i18n="menu.outfit_clear">全部脱下</button>
+                  </span>
+                </div>
+                <div class="sprite-outfit-row" data-outfit-slot="top">
+                  <span class="sprite-outfit-label" data-i18n="menu.outfit_top">衣服</span>
+                  <div class="sprite-outfit-strip" role="radiogroup"></div>
+                </div>
+                <div class="sprite-outfit-row" data-outfit-slot="head">
+                  <span class="sprite-outfit-label" data-i18n="menu.outfit_head">头戴</span>
+                  <div class="sprite-outfit-strip" role="radiogroup"></div>
+                </div>
+                <div class="sprite-outfit-row" data-outfit-slot="neck">
+                  <span class="sprite-outfit-label" data-i18n="menu.outfit_neck">脖子</span>
+                  <div class="sprite-outfit-strip" role="radiogroup"></div>
+                </div>
+                <div class="sprite-outfit-row" data-outfit-slot="tail">
+                  <span class="sprite-outfit-label" data-i18n="menu.outfit_tail">尾巴</span>
+                  <div class="sprite-outfit-strip" role="radiogroup"></div>
+                </div>
+              </div>
+
               <div class="setting-row" id="collar-row">
                 <span class="setting-label" data-i18n="menu.collar_short">项圈铃铛</span>
                 <div class="collar-swatches" role="radiogroup" aria-label="Collar color">

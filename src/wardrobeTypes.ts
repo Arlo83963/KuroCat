@@ -76,8 +76,82 @@ export interface Sprite2DAnimeChibiSpec {
   };
 }
 
+/** A body point on the layer box (fractions, x right / y down) plus the body part's width there. */
+export interface Sprite2DAnchor {
+  x: number;
+  y: number;
+  /** Width of the head (or neck) at this point, as a fraction of the layer box. */
+  width: number;
+}
+
+/**
+ * Optional attach points for KuroCat's native 2D extras. Without them a `sprite_2d` skin keeps the
+ * classic behavior (no worn accessories / collar / boat fishing pose), so older skins never change.
+ */
+export interface Sprite2DAnchors {
+  /**
+   * Head anchor on the eye line (where glasses sit) and the head width there. Head-top and face
+   * accessories, the fishing straw hat, crown and Santa hat are placed and scaled from this point.
+   */
+  head?: Sprite2DAnchor;
+  /** Middle of the collar line and the neck width there (neck accessories and the collar/bell tag). */
+  neck?: Sprite2DAnchor;
+  /** Paw tips of the resting `leftPaw` / `rightPaw` layers: they grip the fishing rod and hug the catch. */
+  leftPawTip?: { x: number; y: number };
+  rightPawTip?: { x: number; y: number };
+}
+
+/** Per-feature switches for a `sprite_2d` skin. Each one needs the matching anchors. */
+export interface Sprite2DFeatures {
+  /** Wear head-top / face / neck accessories (needs `anchors.head`, and `anchors.neck` for neckwear). */
+  accessories?: boolean;
+  /** Collar name tag + bell from the menu (needs `anchors.neck`). */
+  collar?: boolean;
+  /** Sit in the 2D sailboat and hold the rod with the paw layers (needs `anchors.*PawTip`). */
+  fishing?: boolean;
+  /** Gaming headset in auto/always mode (needs `anchors.head`). */
+  headset?: boolean;
+}
+
+/** Body slot of a mix-and-match outfit part. */
+export type Sprite2DOutfitSlot = 'top' | 'head' | 'neck' | 'tail';
+
+export const SPRITE_OUTFIT_SLOTS: readonly Sprite2DOutfitSlot[] = ['top', 'head', 'neck', 'tail'];
+
+/**
+ * One wearable part drawn on the shared layer box. `top` sits over `base` (under the face) and may
+ * bring sleeves that follow the leg layers; `head` / `neck` sit over the face; `tail` swings with
+ * the `tail` layer.
+ */
+export interface Sprite2DOutfitPart {
+  id: string;
+  slot: Sprite2DOutfitSlot;
+  name: string;
+  nameEn?: string;
+  /** Small preview image for pickers. */
+  thumbUrl?: string;
+  layer: Sprite2DLayerRef;
+  sleeves?: {
+    /** Over `leftPaw` / `leftPawDown`. */
+    left?: Sprite2DLayerRef;
+    /** Over `rightPaw` / `rightPawDown`. */
+    right?: Sprite2DLayerRef;
+    /** Over `leftPawMouse`. */
+    leftMouse?: Sprite2DLayerRef;
+    /** Over the `privacy` layer (both paws raised over the eyes). */
+    privacy?: Sprite2DLayerRef;
+  };
+}
+
+/** Worn part id per slot (missing / null = nothing in that slot). */
+export type Sprite2DOutfitSelection = Partial<Record<Sprite2DOutfitSlot, string | null>>;
+
 export interface Sprite2DSpec {
   showKuroKeyboard?: boolean;
+  /** Mix-and-match outfit parts the viewer can wear, one per slot. */
+  outfits?: Sprite2DOutfitPart[];
+  anchors?: Sprite2DAnchors;
+  features?: Sprite2DFeatures;
   canvasWidth?: number;
   canvasHeight?: number;
   breathAmp?: number;

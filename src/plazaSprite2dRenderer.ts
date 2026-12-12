@@ -1,4 +1,59 @@
-import type { Sprite2DLayerKey, Sprite2DSpec } from './wardrobeTypes';
+import type {
+  Sprite2DAnchor,
+  Sprite2DLayerKey,
+  Sprite2DLayerRef,
+  Sprite2DOutfitPart,
+  Sprite2DOutfitSelection,
+  Sprite2DOutfitSlot,
+  Sprite2DSpec,
+} from './wardrobeTypes';
+
+/** Width of the parametric 2D cat's head (logical px); sprite heads scale accessories against it. */
+const PARAMETRIC_HEAD_WIDTH = 116;
+
+/** An attach point on the live sprite, in logical canvas coordinates. */
+export interface SpriteAnchorFrame {
+  x: number;
+  y: number;
+  /** Rotation of the sprite body (radians). */
+  rot: number;
+  /** Body part width at the anchor (logical px). */
+  width: number;
+}
+
+export type SpriteNativeFeature = 'accessories' | 'collar' | 'fishing' | 'headset';
+
+function finiteAnchor(a: Sprite2DAnchor | { x: number; y: number } | undefined): boolean {
+  return Boolean(a && Number.isFinite(a.x) && Number.isFinite(a.y) && (!('width' in a) || Number.isFinite(a.width)));
+}
+
+/**
+ * Whether a `sprite_2d` spec switches a native 2D extra on and declares the anchors it needs.
+ * Off by default, so skins published before these fields existed render exactly as before.
+ */
+export function spriteSpecSupports(spec: Sprite2DSpec | null | undefined, feature: SpriteNativeFeature): boolean {
+  if (!spec || spec.animeChibi?.enabled || spec.features?.[feature] !== true) return false;
+  const a = spec.anchors;
+  switch (feature) {
+    case 'accessories':
+    case 'headset':
+      return finiteAnchor(a?.head);
+    case 'collar':
+      return finiteAnchor(a?.neck);
+    case 'fishing':
+      return finiteAnchor(a?.leftPawTip) && finiteAnchor(a?.rightPawTip) && Boolean(spec.layers.leftPaw && spec.layers.rightPaw);
+  }
+  return false;
+}
+
+export interface SpriteBodyRenderOptions {
+  /** Hide everything below this logical Y (e.g. the part of the body inside the fishing boat). */
+  clipBottomY?: number;
+  /** Called after the face layers and before the privacy paws, in logical (unrotated) coordinates. */
+  onFaceDrawn?: () => void;
+  /** Skip the worn outfit's head part (the golden crown / Santa hat is drawn instead). */
+  hideOutfitHead?: boolean;
+}
 
 export interface PlazaSprite2DFrameState {
   dt: number;
@@ -35,6 +90,8 @@ export interface PlazaSprite2DFrameState {
   /** Continuous AI-companion "Thinking (思考中)" pose weight [0, 1] and phase-accumulated clock. */
   thinkAmt?: number;
   thinkPhase?: number;
+  /** Fixed seat (sprite box centre, logical px) used instead of the keyboard seat, e.g. in the fishing boat. */
+  seat?: { cx: number; cy: number } | null;
 }
 
 function clampNum(v: number, lo: number, hi: number): number {
@@ -88,6 +145,89 @@ export class PlazaSprite2DRenderer {
   private mouseBlend = 0;
   private mousePress = 0;
 
+  // Worn mix-and-match outfit parts (resolved from spec.outfits) and their loaded images by asset id.
+  private outfitSelection: Sprite2DOutfitSelection = {};
+  private worn: Partial<Record<Sprite2DOutfitSlot, Sprite2DOutfitPart>> = {};
+  private outfitImages = new Map<string, HTMLImageElement>();
+
+  /** Wear one part per slot (ids from `spec.outfits`); unknown ids are ignored. */
+  public setOutfit(selection: Sprite2DOutfitSelection | null | undefined): void {
+    this.outfitSelection = { ...(selection ?? {}) };
+    this.resolveOutfit();
+  }
+
+  private resolveOutfit(): void {
+    const parts = this.spec?.outfits ?? [];
+    const next: Partial<Record<Sprite2DOutfitSlot, Sprite2DOutfitPart>> = {};
+    for (const [slot, id] of Object.entries(this.outfitSelection) as [Sprite2DOutfitSlot, string | null][]) {
+      if (!id) continue;
+      const part = parts.find((p) => p.id === id && p.slot === slot);
+      if (part) next[slot] = part;
+    }
+    this.worn = next;
+    const refs: Sprite2DLayerRef[] = [];
+    for (const part of Object.values(next)) {
+      if (!part) continue;
+      refs.push(part.layer);
+      if (part.sleeves?.left) refs.push(part.sleeves.left);
+      if (part.sleeves?.right) refs.push(part.sleeves.right);
+      if (part.sleeves?.leftMouse) refs.push(part.sleeves.leftMouse);
+      if (part.sleeves?.privacy) refs.push(part.sleeves.privacy);
+    }
+    for (const ref of refs) {
+      const src = ref.dataUrl || ref.url;
+      if (!src || this.outfitImages.has(ref.assetId)) continue;
+      const img = new Image();
+      if (!src.startsWith('data:')) img.crossOrigin = 'anonymous';
+      img.onload = () => this.onImageReady?.();
+      img.src = src;
+      this.outfitImages.set(ref.assetId, img);
+    }
+  }
+
+  private outfitImage(ref: Sprite2DLayerRef | undefined): HTMLImageElement | undefined {
+    if (!ref) return undefined;
+    const img = this.outfitImages.get(ref.assetId);
+    return img && img.complete && img.naturalWidth > 0 ? img : undefined;
+  }
+
+  /** Draw a worn part on the shared box with the same transform as a body layer (`key`). */
+  private drawOutfitLayer(
+    ctx: CanvasRenderingContext2D,
+    key: Sprite2DLayerKey,
+    ref: Sprite2DLayerRef | undefined,
+    boxSize: number,
+    rotDeg = 0,
+  ): void {
+    const img = this.outfitImage(ref);
+    if (img) this.drawLayer(ctx, key, boxSize, rotDeg, 0, 0, 1, img);
+  }
+
+  /** A front-leg layer plus the worn top's sleeve on it (same pivot, rotation and stretch). */
+  private drawLeg(
+    ctx: CanvasRenderingContext2D,
+    key: Sprite2DLayerKey,
+    boxSize: number,
+    rotDeg = 0,
+    dx = 0,
+    dy = 0,
+    scale = 1,
+  ): void {
+    this.drawLayer(ctx, key, boxSize, rotDeg, dx, dy, scale);
+    const sleeves = this.worn.top?.sleeves;
+    if (!sleeves) return;
+    const ref =
+      key === 'leftPawMouse'
+        ? sleeves.leftMouse
+        : key === 'leftPaw' || key === 'leftPawDown'
+          ? sleeves.left
+          : key === 'rightPaw' || key === 'rightPawDown'
+            ? sleeves.right
+            : undefined;
+    const img = this.outfitImage(ref);
+    if (img) this.drawLayer(ctx, key, boxSize, rotDeg, dx, dy, scale, img);
+  }
+
   public setOnImageReady(cb: (() => void) | null): void {
     this.onImageReady = cb;
   }
@@ -118,12 +258,15 @@ export class PlazaSprite2DRenderer {
       .join('|');
     if (sig === this.specSig && this.spec) {
       this.spec = spec;
+      this.resolveOutfit();
       return;
     }
 
     this.spec = spec;
     this.specSig = sig;
     this.images.clear();
+    this.outfitImages.clear();
+    this.resolveOutfit();
 
     const loadToken = sig;
     for (const [k, ref] of Object.entries(spec.layers)) {
@@ -187,7 +330,7 @@ export class PlazaSprite2DRenderer {
     // Fit cleanly right above KuroCat's 2D mechanical keyboard so the sprite rests naturally on the desk
     // (bottom 80%..100% tucks neatly behind the 316..390 keyboard deck with zero floating gap or bottom bleed)
     const kbTop = state.kbCenterY - state.kbHeight * 0.5;
-    const boxSize = Math.max(216, Math.min(268, state.catHeight * 1.18));
+    const boxSize = PlazaSprite2DRenderer.seatBoxSize(state.catHeight);
     const petBob = state.petEnergy > 0.05 ? -Math.abs(Math.sin(this.breathPhase * 2.4)) * 5 * state.petEnergy : 0;
     const boopLift = state.boopAmount > 0.02 ? -state.boopAmount * 7 : 0;
     const scruffLift = -state.scruffAmount * 22;
@@ -230,9 +373,14 @@ export class PlazaSprite2DRenderer {
         : 0;
     const thinkPhase = state.thinkPhase ?? 0;
 
-    const cx = state.catCenterX + state.purrShift + bodyShiftX;
+    const cx = (state.seat ? state.seat.cx : state.catCenterX) + state.purrShift + bodyShiftX;
+    const seatCy = state.seat
+      ? state.seat.cy
+      : this.shouldShowKeyboard()
+        ? kbTop - boxSize * 0.26
+        : state.catTopY + state.catHeight * 0.52;
     const cy =
-      (this.shouldShowKeyboard() ? kbTop - boxSize * 0.26 : state.catTopY + state.catHeight * 0.52) +
+      seatCy +
       petBob +
       boopLift +
       scruffLift +
@@ -270,8 +418,9 @@ export class PlazaSprite2DRenderer {
     extraDx = 0,
     extraDy = 0,
     extraScale = 1,
+    imgOverride?: HTMLImageElement,
   ): void {
-    const img = this.images.get(key);
+    const img = imgOverride ?? this.images.get(key);
     const ref = this.spec?.layers[key];
     if (!img || !ref) return;
     const scale = (ref.scale ?? 1) * extraScale;
@@ -288,18 +437,31 @@ export class PlazaSprite2DRenderer {
   private lastTransform: ComputedSpriteTransform | null = null;
 
   /** Layer 1 (behind keyboard): tail, base body, cursor-tracking eyes, expressions & overlay. */
-  public renderBody(ctx: CanvasRenderingContext2D, state: PlazaSprite2DFrameState): void {
+  public renderBody(
+    ctx: CanvasRenderingContext2D,
+    state: PlazaSprite2DFrameState,
+    opts: SpriteBodyRenderOptions = {},
+  ): void {
     if (!this.spec) return;
     const tf = this.computeTransform(state);
     this.lastTransform = tf;
 
     ctx.save();
+    if (opts.clipBottomY != null) {
+      ctx.beginPath();
+      ctx.rect(-10000, -10000, 20000, opts.clipBottomY + 10000);
+      ctx.clip();
+    }
+    ctx.save();
     ctx.translate(tf.cx, tf.cy);
     ctx.rotate(tf.rot);
     ctx.scale(tf.sx, tf.sy);
 
-    this.drawLayer(ctx, 'tail', tf.boxSize, Math.sin(this.tailPhase) * 9);
+    const tailDeg = Math.sin(this.tailPhase) * 9;
+    this.drawLayer(ctx, 'tail', tf.boxSize, tailDeg);
+    this.drawOutfitLayer(ctx, 'tail', this.worn.tail?.layer, tf.boxSize, tailDeg);
     this.drawLayer(ctx, 'base', tf.boxSize);
+    this.drawOutfitLayer(ctx, 'base', this.worn.top?.layer, tf.boxSize);
     this.drawLayer(
       ctx,
       'eyes',
@@ -309,8 +471,9 @@ export class PlazaSprite2DRenderer {
       Math.max(-1, Math.min(1, state.lookY)) * tf.boxSize * 0.015,
     );
 
-    if (state.privacyMode && this.images.has('privacy')) {
-      this.drawLayer(ctx, 'privacy', tf.boxSize);
+    const privacyLayer = state.privacyMode && this.images.has('privacy');
+    if (privacyLayer) {
+      // The paws cover the eyes below; keep the plain eyes under them.
     } else if (state.sleepAmount > 0.45 && this.images.has('sleep')) {
       this.drawLayer(ctx, 'sleep', tf.boxSize);
     } else if (state.petEnergy > 0.25 && this.images.has('happy')) {
@@ -320,7 +483,144 @@ export class PlazaSprite2DRenderer {
     }
 
     this.drawLayer(ctx, 'overlay', tf.boxSize);
+    this.drawOutfitLayer(ctx, 'base', this.worn.neck?.layer, tf.boxSize);
+    const headPart = opts.hideOutfitHead ? undefined : this.worn.head?.layer;
+    if (!privacyLayer) this.drawOutfitLayer(ctx, 'base', headPart, tf.boxSize);
+    if (opts.onFaceDrawn) {
+      ctx.save();
+      ctx.setTransform(ctx.getTransform().multiply(this.inverseBodyMatrix(tf)));
+      opts.onFaceDrawn();
+      ctx.restore();
+    }
+    if (privacyLayer) {
+      this.drawLayer(ctx, 'privacy', tf.boxSize);
+      this.drawOutfitLayer(ctx, 'privacy', this.worn.top?.sleeves?.privacy, tf.boxSize);
+      // Hats sit above the raised paws (and hide the privacy art's stray forehead strokes).
+      this.drawOutfitLayer(ctx, 'base', headPart, tf.boxSize);
+    }
     ctx.restore();
+    ctx.restore();
+  }
+
+  /** Undo the body translate/rotate/scale so hooks can draw in logical coordinates. */
+  private inverseBodyMatrix(tf: ComputedSpriteTransform): DOMMatrix {
+    return new DOMMatrix()
+      .translate(tf.cx, tf.cy)
+      .rotate((tf.rot * 180) / Math.PI)
+      .scale(tf.sx, tf.sy)
+      .inverse();
+  }
+
+  /** Body-local box point (fractions) -> logical canvas point, using the last rendered transform. */
+  private boxToLogical(tf: ComputedSpriteTransform, fx: number, fy: number): { x: number; y: number } {
+    const lx = (fx - 0.5) * tf.boxSize * tf.sx;
+    const ly = (fy - 0.5) * tf.boxSize * tf.sy;
+    const c = Math.cos(tf.rot);
+    const s = Math.sin(tf.rot);
+    return { x: tf.cx + lx * c - ly * s, y: tf.cy + lx * s + ly * c };
+  }
+
+  private validAnchor(a: Sprite2DAnchor | undefined): Sprite2DAnchor | null {
+    if (!a || !Number.isFinite(a.x) || !Number.isFinite(a.y) || !Number.isFinite(a.width)) return null;
+    return { x: clampNum(a.x, 0, 1), y: clampNum(a.y, 0, 1), width: clampNum(a.width, 0.05, 1) };
+  }
+
+  /** Live head / neck attach point declared by the skin's `anchors`, or null when it has none. */
+  public getAnchorFrame(key: 'head' | 'neck'): SpriteAnchorFrame | null {
+    const tf = this.lastTransform;
+    const a = this.validAnchor(this.spec?.anchors?.[key]);
+    if (!tf || !a) return null;
+    const p = this.boxToLogical(tf, a.x, a.y);
+    return { x: p.x, y: p.y, rot: tf.rot, width: a.width * tf.boxSize * tf.sx };
+  }
+
+  /** Head size relative to the parametric 2D cat (1 when the skin declares no head anchor). */
+  public getHeadScale(): number {
+    const head = this.getAnchorFrame('head');
+    return head ? clampNum(head.width / PARAMETRIC_HEAD_WIDTH, 0.5, 1.6) : 1;
+  }
+
+  /** Is a native extra switched on for this skin (and are its anchors present)? */
+  public supportsFeature(feature: SpriteNativeFeature): boolean {
+    if (!spriteSpecSupports(this.spec, feature)) return false;
+    return feature !== 'fishing' || (this.images.has('leftPaw') && this.images.has('rightPaw'));
+  }
+
+  /** Box size (logical px) of a seated sprite for the given engine cat height. */
+  public static seatBoxSize(catHeight: number): number {
+    return Math.max(216, Math.min(268, catHeight * 1.18));
+  }
+
+  /** Resting paw tip of `leftPaw` / `rightPaw` as a box fraction. */
+  public getPawTipFraction(side: 'left' | 'right'): { x: number; y: number } | null {
+    const tip = side === 'left' ? this.spec?.anchors?.leftPawTip : this.spec?.anchors?.rightPawTip;
+    if (!tip || !Number.isFinite(tip.x) || !Number.isFinite(tip.y)) return null;
+    return { x: clampNum(tip.x, 0, 1), y: clampNum(tip.y, 0, 1) };
+  }
+
+  /** Logical position of a body box point under the last rendered transform. */
+  public boxPointToLogical(fx: number, fy: number): { x: number; y: number } | null {
+    const tf = this.lastTransform;
+    return tf ? this.boxToLogical(tf, fx, fy) : null;
+  }
+
+  /**
+   * Draw one front leg swung and stretched around its shoulder pivot so the paw tip lands on a
+   * logical target (rod grip, reel crank, a caught fish). Used by the fishing scene.
+   */
+  public drawPawAt(ctx: CanvasRenderingContext2D, side: 'left' | 'right', targetX: number, targetY: number): void {
+    const tf = this.lastTransform;
+    const key: Sprite2DLayerKey = side === 'left' ? 'leftPaw' : 'rightPaw';
+    const ref = this.spec?.layers[key];
+    const tip = this.getPawTipFraction(side);
+    if (!tf || !ref || !tip) return;
+    const aim = this.aimLayerAt(tf, ref.pivotX ?? 0.5, ref.pivotY ?? 0.5, tip.x, tip.y, targetX, targetY, 75, 0.6, 1.45);
+    if (!aim) return;
+    ctx.save();
+    ctx.translate(tf.cx, tf.cy);
+    ctx.rotate(tf.rot);
+    ctx.scale(tf.sx, tf.sy);
+    this.drawLeg(ctx, key, tf.boxSize, aim.deg, 0, 0, aim.scale);
+    ctx.restore();
+  }
+
+  /**
+   * Rotation (deg) and stretch around a layer pivot that move a point of that layer (box fractions)
+   * onto a logical target, in the sprite's local frame.
+   */
+  private aimLayerAt(
+    tf: ComputedSpriteTransform,
+    pivotX: number,
+    pivotY: number,
+    pointX: number,
+    pointY: number,
+    targetX: number,
+    targetY: number,
+    maxDeg: number,
+    minScale: number,
+    maxScale: number,
+  ): { deg: number; scale: number } | null {
+    const gx = targetX - tf.cx;
+    const gy = targetY - tf.cy;
+    const c = Math.cos(-tf.rot);
+    const s = Math.sin(-tf.rot);
+    const tx = (gx * c - gy * s) / tf.sx;
+    const ty = (gx * s + gy * c) / tf.sy;
+    const px = (pivotX - 0.5) * tf.boxSize;
+    const py = (pivotY - 0.5) * tf.boxSize;
+    const v0x = (pointX - 0.5) * tf.boxSize - px;
+    const v0y = (pointY - 0.5) * tf.boxSize - py;
+    const v1x = tx - px;
+    const v1y = ty - py;
+    const len0 = Math.hypot(v0x, v0y);
+    if (len0 < 1) return null;
+    let deg = ((Math.atan2(v1y, v1x) - Math.atan2(v0y, v0x)) * 180) / Math.PI;
+    if (deg > 180) deg -= 360;
+    if (deg < -180) deg += 360;
+    return {
+      deg: clampNum(deg, -maxDeg, maxDeg),
+      scale: clampNum(Math.hypot(v1x, v1y) / len0, minScale, maxScale),
+    };
   }
 
   /** Layer 3 (in front of keyboard): left & right paws slapping real pressed keys or gripping the desk mouse. */
@@ -349,7 +649,7 @@ export class PlazaSprite2DRenderer {
       const mRef = this.spec.layers.leftPawMouse;
       const aim = this.mousePawAim(state, tf);
       if (aim) {
-        this.drawLayer(ctx, 'leftPawMouse', tf.boxSize, aim.deg, 0, 0, aim.scale);
+        this.drawLeg(ctx, 'leftPawMouse', tf.boxSize, aim.deg, 0, 0, aim.scale);
         this.drawRightPaw(ctx, state, tf);
         ctx.restore();
         return;
@@ -359,7 +659,7 @@ export class PlazaSprite2DRenderer {
       const deg = baseDeg + (clickDeg - baseDeg) * this.mousePress;
       const followDx = clampNum(tf.mouseMoveDx * 0.55 + extraReachX, -tf.boxSize * 0.055, tf.boxSize * 0.055);
       const followDy = clampNum(tf.mouseMoveDy * 0.55 + extraReachY, -tf.boxSize * 0.045, tf.boxSize * 0.045) + clickDrop;
-      this.drawLayer(ctx, 'leftPawMouse', tf.boxSize, deg, followDx, followDy);
+      this.drawLeg(ctx, 'leftPawMouse', tf.boxSize, deg, followDx, followDy);
     } else if (mb > 0.01) {
       // Tier 2: Shoulder-pinned rotation + tightly bounded micro-reach so leftPaw NEVER detaches from torso
       const restDeg = lpRef?.restDeg ?? 0;
@@ -377,14 +677,14 @@ export class PlazaSprite2DRenderer {
       const pawReachY = clampNum(rawPawY, -tf.boxSize * 0.035, tf.boxSize * 0.045) + clickDrop;
       const dx = safeLeftKeyOx * (1 - mb) + pawReachX * mb;
       const dy = this.leftTap * strikeDrop * (1 - mb) + pawReachY * mb;
-      this.drawLayer(ctx, 'leftPaw', tf.boxSize, deg, dx, dy);
+      this.drawLeg(ctx, 'leftPaw', tf.boxSize, deg, dx, dy);
     } else if (this.leftTap > 0.35 && this.images.has('leftPawDown')) {
-      this.drawLayer(ctx, 'leftPawDown', tf.boxSize, 0, safeLeftKeyOx, this.leftTap * tf.boxSize * 0.02);
+      this.drawLeg(ctx, 'leftPawDown', tf.boxSize, 0, safeLeftKeyOx, this.leftTap * tf.boxSize * 0.02);
     } else {
       const restDeg = lpRef?.restDeg ?? 0;
       const tapDeg = lpRef?.tapDeg ?? -16;
       const deg = restDeg + (tapDeg - restDeg) * this.leftTap;
-      this.drawLayer(ctx, 'leftPaw', tf.boxSize, deg, safeLeftKeyOx, this.leftTap * strikeDrop);
+      this.drawLeg(ctx, 'leftPaw', tf.boxSize, deg, safeLeftKeyOx, this.leftTap * strikeDrop);
     }
 
     this.drawRightPaw(ctx, state, tf);
@@ -403,7 +703,7 @@ export class PlazaSprite2DRenderer {
     const safeRightKeyOx = clampNum(state.rightOffsetX, -tf.boxSize * 0.036, tf.boxSize * 0.036);
     const rpRef = this.spec.layers.rightPaw;
     if (this.rightTap > 0.35 && this.images.has('rightPawDown')) {
-      this.drawLayer(ctx, 'rightPawDown', tf.boxSize, 0, safeRightKeyOx, this.rightTap * tf.boxSize * 0.02);
+      this.drawLeg(ctx, 'rightPawDown', tf.boxSize, 0, safeRightKeyOx, this.rightTap * tf.boxSize * 0.02);
     } else {
       const restDeg = rpRef?.restDeg ?? 0;
       const tapDeg = rpRef?.tapDeg ?? 16;
@@ -414,7 +714,7 @@ export class PlazaSprite2DRenderer {
       const deg = baseDeg - 22 * ta;
       const dx = safeRightKeyOx * (1 - ta) + thinkDx;
       const dy = this.rightTap * strikeDrop * (1 - ta) + thinkDy;
-      this.drawLayer(ctx, 'rightPaw', tf.boxSize, deg, dx, dy);
+      this.drawLeg(ctx, 'rightPaw', tf.boxSize, deg, dx, dy);
     }
   }
 
@@ -431,33 +731,31 @@ export class PlazaSprite2DRenderer {
     const ref = this.spec?.layers.leftPawMouse;
     if (!cfg || cfg.pawX == null || cfg.pawY == null || !ref || !state.mouseTarget) return null;
     if (!this.shouldShowKeyboard()) return null;
-    // Desk mouse -> sprite local frame (undo translate, rotate, scale of the body transform).
-    const gx = state.mouseTarget.x - tf.cx;
-    const gy = state.mouseTarget.y - tf.cy - tf.boxSize * 0.03 + this.mousePress * tf.boxSize * 0.014;
-    const c = Math.cos(-tf.rot);
-    const s = Math.sin(-tf.rot);
-    const tx = (gx * c - gy * s) / tf.sx;
-    const ty = (gx * s + gy * c) / tf.sy;
-    const px = ((ref.pivotX ?? 0.5) - 0.5) * tf.boxSize;
-    const py = ((ref.pivotY ?? 0.5) - 0.5) * tf.boxSize;
-    const v0x = (cfg.pawX - 0.5) * tf.boxSize - px;
-    const v0y = (cfg.pawY - 0.5) * tf.boxSize - py;
-    const v1x = tx - px;
-    const v1y = ty - py;
-    const len0 = Math.hypot(v0x, v0y);
-    if (len0 < 1) return null;
-    let deg = ((Math.atan2(v1y, v1x) - Math.atan2(v0y, v0x)) * 180) / Math.PI;
-    if (deg > 180) deg -= 360;
-    if (deg < -180) deg += 360;
-    return {
-      deg: clampNum(deg, -40, 40),
-      scale: clampNum(Math.hypot(v1x, v1y) / len0, 0.75, 1.6),
-    };
+    // Aim a bit above the mouse top; a click presses the paw a little further down onto it.
+    const pressDy = -tf.boxSize * 0.03 + this.mousePress * tf.boxSize * 0.014;
+    return this.aimLayerAt(
+      tf,
+      ref.pivotX ?? 0.5,
+      ref.pivotY ?? 0.5,
+      cfg.pawX,
+      cfg.pawY,
+      state.mouseTarget.x,
+      state.mouseTarget.y + pressDy,
+      40,
+      0.75,
+      1.6,
+    );
   }
 
   public getCrownAnchor(): { x: number; y: number; tilt: number } {
     const tf = this.lastTransform;
     if (!tf) return { x: 196, y: 92, tilt: 0 };
+    const head = this.validAnchor(this.spec?.anchors?.head);
+    if (head) {
+      // Forehead between the ears (where the parametric cat wears its crown): ~0.4 head widths up.
+      const p = this.boxToLogical(tf, head.x, head.y - head.width * 0.4);
+      return { x: p.x, y: p.y, tilt: tf.rot };
+    }
     return {
       x: tf.cx,
       y: tf.cy - tf.boxSize * 0.44,

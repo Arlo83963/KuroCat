@@ -1201,6 +1201,7 @@ export class DesktopFishingController2D implements DesktopFishingLike {
       drawBackground: (rc) => this.drawBackground2D(rc),
       drawHeadOverlay: (rc) => this.drawHeadOverlay2D(rc),
       drawForeground: (rc) => this.drawForeground2D(rc),
+      boatRailY: () => this.pierY + 8 + Math.sin(this.waterPhase * 1.25) * 1.4 + 3,
     };
     this.engine.setFishing2DHook(hook);
 
@@ -2712,7 +2713,7 @@ export class DesktopFishingController2D implements DesktopFishingLike {
     const c = rc.ctx;
     const hasCustomHat = !rc.isDaFeiYu && Boolean(this.callbacks.hasCustomHeadAccessory?.());
     if (this.snap.crownUnlocked && this.snap.wearCrown) {
-      const crownScale = rc.isDaFeiYu ? 1.08 : 1.0;
+      const crownScale = rc.isDaFeiYu ? 1.08 : (rc.headScale ?? 1.0);
       const crownOffY = rc.isDaFeiYu ? -6 : -9;
       drawGoldenCrown2D(c, rc.crownX, rc.crownY + crownOffY, rc.headTilt, this.crownPhase, crownScale);
     } else if (rc.isAnimeChibi) {
@@ -2722,7 +2723,8 @@ export class DesktopFishingController2D implements DesktopFishingLike {
       // Stylish jauntily tilted straw sunhat proportioned for DaFeiYu's larger chibi head & ahoge!
       drawStrawHat2D(c, rc.crownX + 6, rc.crownY - 6, rc.headTilt + 0.11, 1.16);
     } else if (!hasCustomHat) {
-      drawStrawHat2D(c, rc.crownX, rc.crownY - 10, rc.headTilt, 1.0);
+      const hs = rc.headScale ?? 1;
+      drawStrawHat2D(c, rc.crownX, rc.crownY - 10 * hs, rc.headTilt, hs);
     }
 
     // Comic sweatdrop 💧 during tense reeling fight
@@ -2792,12 +2794,17 @@ export class DesktopFishingController2D implements DesktopFishingLike {
 
     // 0) For Anime Chibi 2D skins: draw curved warm mahogany front gunwale rail cleanly OVER clipped waist
     //    so character sits naturally INSIDE the sailboat cockpit (clipped between bucket & rod-holder)
-    if (rc.isAnimeChibi) {
+    if (rc.isAnimeChibi || rc.isSprite2D) {
       const boatCx = rc.catCenterX + 4;
       const boatY = this.pierY + 8 + boatBobY - shiftY;
       c.save();
       c.beginPath();
-      c.rect(rc.catCenterX - 62, 0, 144, rc.logicalH);
+      if (rc.isSprite2D) {
+        const hw = rc.waistHalfW ?? 64;
+        c.rect(rc.catCenterX - hw, 0, hw * 2, rc.logicalH);
+      } else {
+        c.rect(rc.catCenterX - 62, 0, 144, rc.logicalH);
+      }
       c.clip();
       c.lineCap = 'round';
       c.strokeStyle = '#471d18';
@@ -2848,10 +2855,11 @@ export class DesktopFishingController2D implements DesktopFishingLike {
       ctrlX = buttX + restUx * 54;
       ctrlY = buttY + restUy * 54;
     } else {
-      gripX = rc.catCenterX + (rc.isAnimeChibi ? 18 : 16) + shake * 0.5;
+      gripX = (rc.gripRest ? rc.gripRest.x : rc.catCenterX + (rc.isAnimeChibi ? 18 : 16)) + shake * 0.5;
       gripY =
-        rc.catBaseY -
-        (rc.isAnimeChibi ? 30 : rc.isDaFeiYu ? 54 : 62) +
+        (rc.gripRest
+          ? rc.gripRest.y
+          : rc.catBaseY - (rc.isAnimeChibi ? 30 : rc.isDaFeiYu ? 54 : 62)) +
         Math.sin(this.waterPhase) * 1.4 +
         shake * 0.4;
       buttX = gripX - 14;
@@ -3139,7 +3147,7 @@ export class DesktopFishingController2D implements DesktopFishingLike {
       const u = clamp(this.phaseTime / 0.45, 0, 1);
       const ease = 1 - Math.pow(1 - u, 3);
       const targetX = rc.catCenterX;
-      const targetY = rc.catBaseY - (rc.isAnimeChibi ? 46 : rc.isDaFeiYu ? 70 : 82);
+      const targetY = rc.hugY ?? rc.catBaseY - (rc.isAnimeChibi ? 46 : rc.isDaFeiYu ? 70 : 82);
       const animPhase = this.phaseTime + this.waterPhase;
       const cx = bobLocalX + (targetX - bobLocalX) * ease;
       const cy = bobLocalY + (targetY - bobLocalY) * ease - Math.sin(u * Math.PI) * 90;
