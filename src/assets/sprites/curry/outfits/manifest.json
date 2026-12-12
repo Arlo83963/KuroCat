@@ -1,0 +1,328 @@
+{
+ "parts": [
+  {
+   "set": "cream-cardigan",
+   "slot": "top",
+   "zh": "奶油针织开衫",
+   "en": "Cream Cardigan"
+  },
+  {
+   "set": "cream-cardigan",
+   "slot": "head",
+   "zh": "奶油针织开衫",
+   "en": "Cream Cardigan"
+  },
+  {
+   "set": "cream-cardigan",
+   "slot": "neck",
+   "zh": "奶油针织开衫",
+   "en": "Cream Cardigan"
+  },
+  {
+   "set": "rose-hoodie",
+   "slot": "top",
+   "zh": "豆沙粉卫衣",
+   "en": "Dusty Rose Hoodie"
+  },
+  {
+   "set": "rose-hoodie",
+   "slot": "head",
+   "zh": "豆沙粉卫衣",
+   "en": "Dusty Rose Hoodie"
+  },
+  {
+   "set": "tea-dress",
+   "slot": "top",
+   "zh": "复古碎花茶歇裙",
+   "en": "Vintage Tea Dress"
+  },
+  {
+   "set": "tea-dress",
+   "slot": "head",
+   "zh": "复古碎花茶歇裙",
+   "en": "Vintage Tea Dress"
+  },
+  {
+   "set": "tea-dress",
+   "slot": "tail",
+   "zh": "复古碎花茶歇裙",
+   "en": "Vintage Tea Dress"
+  },
+  {
+   "set": "breton",
+   "slot": "top",
+   "zh": "法式条纹衫",
+   "en": "Breton Stripe Top"
+  },
+  {
+   "set": "breton",
+   "slot": "head",
+   "zh": "法式条纹衫",
+   "en": "Breton Stripe Top"
+  },
+  {
+   "set": "breton",
+   "slot": "neck",
+   "zh": "法式条纹衫",
+   "en": "Breton Stripe Top"
+  },
+  {
+   "set": "ballet",
+   "slot": "top",
+   "zh": "芭蕾舞裙",
+   "en": "Ballet Tutu"
+  },
+  {
+   "set": "ballet",
+   "slot": "head",
+   "zh": "芭蕾舞裙",
+   "en": "Ballet Tutu"
+  },
+  {
+   "set": "ballet",
+   "slot": "tail",
+   "zh": "芭蕾舞裙",
+   "en": "Ballet Tutu"
+  },
+  {
+   "set": "academy",
+   "slot": "top",
+   "zh": "学院百褶裙",
+   "en": "Academy Pinafore"
+  },
+  {
+   "set": "academy",
+   "slot": "head",
+   "zh": "学院百褶裙",
+   "en": "Academy Pinafore"
+  },
+  {
+   "set": "academy",
+   "slot": "neck",
+   "zh": "学院百褶裙",
+   "en": "Academy Pinafore"
+  },
+  {
+   "set": "hanfu",
+   "slot": "top",
+   "zh": "浅粉汉服",
+   "en": "Blush Hanfu"
+  },
+  {
+   "set": "hanfu",
+   "slot": "head",
+   "zh": "浅粉汉服",
+   "en": "Blush Hanfu"
+  },
+  {
+   "set": "hanfu",
+   "slot": "tail",
+   "zh": "浅粉汉服",
+   "en": "Blush Hanfu"
+  },
+  {
+   "set": "lavender-tulle",
+   "slot": "top",
+   "zh": "薰衣草纱裙",
+   "en": "Lavender Tulle Dress"
+  },
+  {
+   "set": "lavender-tulle",
+   "slot": "head",
+   "zh": "薰衣草纱裙",
+   "en": "Lavender Tulle Dress"
+  },
+  {
+   "set": "lavender-tulle",
+   "slot": "neck",
+   "zh": "薰衣草纱裙",
+   "en": "Lavender Tulle Dress"
+  },
+  {
+   "set": "lace-collar",
+   "slot": "top",
+   "zh": "蕾丝领黑裙",
+   "en": "Lace Collar Dress"
+  },
+  {
+   "set": "lace-collar",
+   "slot": "head",
+   "zh": "蕾丝领黑裙",
+   "en": "Lace Collar Dress"
+  },
+  {
+   "set": "lace-collar",
+   "slot": "neck",
+   "zh": "蕾丝领黑裙",
+   "en": "Lace Collar Dress"
+  },
+  {
+   "set": "butter-raincoat",
+   "slot": "top",
+   "zh": "奶黄雨衣",
+   "en": "Butter Raincoat"
+  },
+  {
+   "set": "butter-raincoat",
+   "slot": "head",
+   "zh": "奶黄雨衣",
+   "en": "Butter Raincoat"
+  },
+  {
+   "set": "velvet-xmas",
+   "slot": "top",
+   "zh": "酒红丝绒裙",
+   "en": "Velvet Holiday Dress"
+  },
+  {
+   "set": "velvet-xmas",
+   "slot": "head",
+   "zh": "酒红丝绒裙",
+   "en": "Velvet Holiday Dress"
+  },
+  {
+   "set": "velvet-xmas",
+   "slot": "tail",
+   "zh": "酒红丝绒裙",
+   "en": "Velvet Holiday Dress"
+  },
+  {
+   "set": "teddy-coat",
+   "slot": "top",
+   "zh": "奶油泰迪外套",
+   "en": "Teddy Coat"
+  },
+  {
+   "set": "teddy-coat",
+   "slot": "head",
+   "zh": "奶油泰迪外套",
+   "en": "Teddy Coat"
+  },
+  {
+   "set": "teddy-coat",
+   "slot": "neck",
+   "zh": "奶油泰迪外套",
+   "en": "Teddy Coat"
+  },
+  {
+   "set": "tennis",
+   "slot": "top",
+   "zh": "网球裙",
+   "en": "Tennis Dress"
+  },
+  {
+   "set": "tennis",
+   "slot": "head",
+   "zh": "网球裙",
+   "en": "Tennis Dress"
+  },
+  {
+   "set": "tennis",
+   "slot": "tail",
+   "zh": "网球裙",
+   "en": "Tennis Dress"
+  },
+  {
+   "set": "qipao",
+   "slot": "top",
+   "zh": "粉樱旗袍",
+   "en": "Blossom Qipao"
+  },
+  {
+   "set": "qipao",
+   "slot": "head",
+   "zh": "粉樱旗袍",
+   "en": "Blossom Qipao"
+  },
+  {
+   "set": "denim-jacket",
+   "slot": "top",
+   "zh": "牛仔小外套",
+   "en": "Denim Jacket"
+  },
+  {
+   "set": "denim-jacket",
+   "slot": "head",
+   "zh": "牛仔小外套",
+   "en": "Denim Jacket"
+  },
+  {
+   "set": "denim-jacket",
+   "slot": "tail",
+   "zh": "牛仔小外套",
+   "en": "Denim Jacket"
+  },
+  {
+   "set": "sage-vest",
+   "slot": "top",
+   "zh": "鼠尾草针织马甲",
+   "en": "Sage Knit Vest"
+  },
+  {
+   "set": "sage-vest",
+   "slot": "head",
+   "zh": "鼠尾草针织马甲",
+   "en": "Sage Knit Vest"
+  },
+  {
+   "set": "sage-vest",
+   "slot": "neck",
+   "zh": "鼠尾草针织马甲",
+   "en": "Sage Knit Vest"
+  },
+  {
+   "set": "camel-cape",
+   "slot": "top",
+   "zh": "驼色小斗篷",
+   "en": "Camel Cape"
+  },
+  {
+   "set": "camel-cape",
+   "slot": "head",
+   "zh": "驼色小斗篷",
+   "en": "Camel Cape"
+  },
+  {
+   "set": "boss-white",
+   "slot": "top",
+   "zh": "白色西装套装",
+   "en": "White Blazer"
+  },
+  {
+   "set": "boss-white",
+   "slot": "head",
+   "zh": "白色西装套装",
+   "en": "White Blazer"
+  },
+  {
+   "set": "boss-white",
+   "slot": "neck",
+   "zh": "白色西装套装",
+   "en": "White Blazer"
+  },
+  {
+   "set": "boss-black",
+   "slot": "top",
+   "zh": "黑色收腰西装",
+   "en": "Black Blazer"
+  },
+  {
+   "set": "boss-black",
+   "slot": "neck",
+   "zh": "黑色收腰西装",
+   "en": "Black Blazer"
+  },
+  {
+   "set": "strawberry-milk",
+   "slot": "top",
+   "zh": "草莓牛奶背带裙",
+   "en": "Strawberry Milk Overall Dress"
+  },
+  {
+   "set": "strawberry-milk",
+   "slot": "head",
+   "zh": "草莓牛奶背带裙",
+   "en": "Strawberry Milk Overall Dress"
+  }
+ ]
+}

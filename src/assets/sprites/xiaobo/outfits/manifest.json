@@ -1,0 +1,328 @@
+{
+ "parts": [
+  {
+   "set": "ny-hoodie",
+   "slot": "top",
+   "zh": "纽约卫衣",
+   "en": "New York Hoodie"
+  },
+  {
+   "set": "biker",
+   "slot": "top",
+   "zh": "机车皮衣",
+   "en": "Biker Jacket"
+  },
+  {
+   "set": "biker",
+   "slot": "head",
+   "zh": "机车皮衣",
+   "en": "Biker Jacket"
+  },
+  {
+   "set": "biker",
+   "slot": "neck",
+   "zh": "机车皮衣",
+   "en": "Biker Jacket"
+  },
+  {
+   "set": "overalls",
+   "slot": "top",
+   "zh": "牛仔背带裤",
+   "en": "Denim Overalls"
+  },
+  {
+   "set": "overalls",
+   "slot": "head",
+   "zh": "牛仔背带裤",
+   "en": "Denim Overalls"
+  },
+  {
+   "set": "overalls",
+   "slot": "tail",
+   "zh": "牛仔背带裤",
+   "en": "Denim Overalls"
+  },
+  {
+   "set": "gentleman",
+   "slot": "top",
+   "zh": "小绅士",
+   "en": "Little Gentleman"
+  },
+  {
+   "set": "gentleman",
+   "slot": "head",
+   "zh": "小绅士",
+   "en": "Little Gentleman"
+  },
+  {
+   "set": "gentleman",
+   "slot": "neck",
+   "zh": "小绅士",
+   "en": "Little Gentleman"
+  },
+  {
+   "set": "gentleman",
+   "slot": "tail",
+   "zh": "小绅士",
+   "en": "Little Gentleman"
+  },
+  {
+   "set": "soccer",
+   "slot": "top",
+   "zh": "足球球衣",
+   "en": "Soccer Jersey"
+  },
+  {
+   "set": "soccer",
+   "slot": "head",
+   "zh": "足球球衣",
+   "en": "Soccer Jersey"
+  },
+  {
+   "set": "tang",
+   "slot": "top",
+   "zh": "新年唐装",
+   "en": "Lunar New Year Tang Jacket"
+  },
+  {
+   "set": "tang",
+   "slot": "head",
+   "zh": "新年唐装",
+   "en": "Lunar New Year Tang Jacket"
+  },
+  {
+   "set": "tang",
+   "slot": "tail",
+   "zh": "新年唐装",
+   "en": "Lunar New Year Tang Jacket"
+  },
+  {
+   "set": "yukata",
+   "slot": "top",
+   "zh": "夏日浴衣",
+   "en": "Summer Yukata"
+  },
+  {
+   "set": "yukata",
+   "slot": "head",
+   "zh": "夏日浴衣",
+   "en": "Summer Yukata"
+  },
+  {
+   "set": "yukata",
+   "slot": "tail",
+   "zh": "夏日浴衣",
+   "en": "Summer Yukata"
+  },
+  {
+   "set": "raincoat",
+   "slot": "top",
+   "zh": "黄色雨衣",
+   "en": "Yellow Raincoat"
+  },
+  {
+   "set": "raincoat",
+   "slot": "head",
+   "zh": "黄色雨衣",
+   "en": "Yellow Raincoat"
+  },
+  {
+   "set": "cable-knit",
+   "slot": "top",
+   "zh": "麻花毛衣",
+   "en": "Cable-Knit Sweater"
+  },
+  {
+   "set": "cable-knit",
+   "slot": "head",
+   "zh": "麻花毛衣",
+   "en": "Cable-Knit Sweater"
+  },
+  {
+   "set": "cable-knit",
+   "slot": "neck",
+   "zh": "麻花毛衣",
+   "en": "Cable-Knit Sweater"
+  },
+  {
+   "set": "basketball",
+   "slot": "top",
+   "zh": "篮球背心",
+   "en": "Basketball Jersey"
+  },
+  {
+   "set": "basketball",
+   "slot": "head",
+   "zh": "篮球背心",
+   "en": "Basketball Jersey"
+  },
+  {
+   "set": "basketball",
+   "slot": "tail",
+   "zh": "篮球背心",
+   "en": "Basketball Jersey"
+  },
+  {
+   "set": "bomber",
+   "slot": "top",
+   "zh": "飞行员夹克",
+   "en": "Bomber Jacket"
+  },
+  {
+   "set": "bomber",
+   "slot": "head",
+   "zh": "飞行员夹克",
+   "en": "Bomber Jacket"
+  },
+  {
+   "set": "bomber",
+   "slot": "neck",
+   "zh": "飞行员夹克",
+   "en": "Bomber Jacket"
+  },
+  {
+   "set": "detective",
+   "slot": "top",
+   "zh": "大侦探",
+   "en": "Detective"
+  },
+  {
+   "set": "detective",
+   "slot": "head",
+   "zh": "大侦探",
+   "en": "Detective"
+  },
+  {
+   "set": "xmas-sweater",
+   "slot": "top",
+   "zh": "圣诞毛衣",
+   "en": "Christmas Sweater"
+  },
+  {
+   "set": "xmas-sweater",
+   "slot": "head",
+   "zh": "圣诞毛衣",
+   "en": "Christmas Sweater"
+  },
+  {
+   "set": "xmas-sweater",
+   "slot": "tail",
+   "zh": "圣诞毛衣",
+   "en": "Christmas Sweater"
+  },
+  {
+   "set": "hero",
+   "slot": "top",
+   "zh": "超级英雄",
+   "en": "Superhero"
+  },
+  {
+   "set": "hero",
+   "slot": "head",
+   "zh": "超级英雄",
+   "en": "Superhero"
+  },
+  {
+   "set": "varsity",
+   "slot": "top",
+   "zh": "棒球夹克",
+   "en": "Varsity Jacket"
+  },
+  {
+   "set": "varsity",
+   "slot": "head",
+   "zh": "棒球夹克",
+   "en": "Varsity Jacket"
+  },
+  {
+   "set": "varsity",
+   "slot": "tail",
+   "zh": "棒球夹克",
+   "en": "Varsity Jacket"
+  },
+  {
+   "set": "hawaiian",
+   "slot": "top",
+   "zh": "夏威夷衬衫",
+   "en": "Hawaiian Shirt"
+  },
+  {
+   "set": "hawaiian",
+   "slot": "head",
+   "zh": "夏威夷衬衫",
+   "en": "Hawaiian Shirt"
+  },
+  {
+   "set": "hawaiian",
+   "slot": "neck",
+   "zh": "夏威夷衬衫",
+   "en": "Hawaiian Shirt"
+  },
+  {
+   "set": "firefighter",
+   "slot": "top",
+   "zh": "小消防员",
+   "en": "Little Firefighter"
+  },
+  {
+   "set": "firefighter",
+   "slot": "head",
+   "zh": "小消防员",
+   "en": "Little Firefighter"
+  },
+  {
+   "set": "polo",
+   "slot": "top",
+   "zh": "灰色 POLO 衫",
+   "en": "Gray Polo Shirt"
+  },
+  {
+   "set": "polo",
+   "slot": "head",
+   "zh": "灰色 POLO 衫",
+   "en": "Gray Polo Shirt"
+  },
+  {
+   "set": "ceo-3piece",
+   "slot": "top",
+   "zh": "三件套西装",
+   "en": "Three-Piece Suit"
+  },
+  {
+   "set": "ceo-3piece",
+   "slot": "tail",
+   "zh": "三件套西装",
+   "en": "Three-Piece Suit"
+  },
+  {
+   "set": "ceo-navy",
+   "slot": "top",
+   "zh": "双排扣西装",
+   "en": "Double-Breasted Suit"
+  },
+  {
+   "set": "ceo-navy",
+   "slot": "head",
+   "zh": "双排扣西装",
+   "en": "Double-Breasted Suit"
+  },
+  {
+   "set": "tuxedo",
+   "slot": "top",
+   "zh": "黑色礼服",
+   "en": "Black Tuxedo"
+  },
+  {
+   "set": "camel-coat",
+   "slot": "top",
+   "zh": "驼色大衣",
+   "en": "Camel Overcoat"
+  },
+  {
+   "set": "camel-coat",
+   "slot": "neck",
+   "zh": "驼色大衣",
+   "en": "Camel Overcoat"
+  }
+ ]
+}
