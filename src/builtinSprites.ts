@@ -38,12 +38,21 @@ const LAYER_KEYS: readonly Sprite2DLayerKey[] = [
 
 const POSE_KEYS: readonly SpriteHandoverPoseKey[] = ['walkA', 'walkB', 'standoff'];
 
-/** Rig metadata shared by both cats (pivots are fractions of the square layer box). */
-const LAYER_RIG: Partial<Record<Sprite2DLayerKey, Partial<Sprite2DLayerRef>>> = {
-  tail: { pivotX: 0.7, pivotY: 0.8 },
-  leftPaw: { pivotX: 0.38, pivotY: 0.56, restDeg: 0, tapDeg: -14 },
-  rightPaw: { pivotX: 0.62, pivotY: 0.56, restDeg: 0, tapDeg: 14 },
-  leftPawMouse: { pivotX: 0.38, pivotY: 0.56, restDeg: 0, tapDeg: -4 },
+/**
+ * Rig metadata per cat (pivots are fractions of the square layer box). The pivots follow the
+ * generated art: tail root where the tail leaves the body, and each front leg's shoulder, i.e. the
+ * top centre of the leg layer (see `src/assets/sprites/README.md`).
+ */
+type LayerRig = Partial<Record<Sprite2DLayerKey, Partial<Sprite2DLayerRef>>>;
+const rigFor = (tail: [number, number], left: [number, number], right: [number, number]): LayerRig => ({
+  tail: { pivotX: tail[0], pivotY: tail[1] },
+  leftPaw: { pivotX: left[0], pivotY: left[1], restDeg: 0, tapDeg: -14 },
+  rightPaw: { pivotX: right[0], pivotY: right[1], restDeg: 0, tapDeg: 14 },
+  leftPawMouse: { pivotX: left[0], pivotY: left[1], restDeg: 0, tapDeg: -4 },
+});
+const LAYER_RIG: Record<BuiltinSpriteId, LayerRig> = {
+  xiaobo: rigFor([0.78, 0.76], [0.453, 0.644], [0.585, 0.644]),
+  curry: rigFor([0.77, 0.75], [0.449, 0.699], [0.578, 0.699]),
 };
 
 function findAsset(id: BuiltinSpriteId, key: string): string | null {
@@ -69,7 +78,7 @@ export function getBuiltinSprite2DSpec(id: string | null | undefined): Sprite2DS
   for (const key of LAYER_KEYS) {
     const url = findAsset(id, key);
     if (!url) continue;
-    layers[key] = { assetId: `builtin:${id}:${key}`, url, ...(LAYER_RIG[key] ?? {}) };
+    layers[key] = { assetId: `builtin:${id}:${key}`, url, ...(LAYER_RIG[id][key] ?? {}) };
   }
   if (!layers.base) return null;
   const spec: Sprite2DSpec = {

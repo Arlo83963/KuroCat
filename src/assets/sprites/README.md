@@ -2,9 +2,15 @@
 
 Loaded by `src/builtinSprites.ts` and rendered by `src/plazaSprite2dRenderer.ts` (seated at the
 keyboard) and `src/spriteHandover2d.ts` (cat-switch standoff). For each layer key the loader picks
-`<key>.png`, then `<key>.webp`, then `<key>.svg`. The committed `.svg` files are **placeholders**
-from `scripts/sprites/gen-placeholders.mjs`. Dropping a `.png` with the same name next to one
-replaces it. Reference photos of the real cats are private and never committed.
+`<key>.png`, then `<key>.webp`, then `<key>.svg`. The committed `.png` files are the final art,
+generated with Seedream 5.5 (BytePlus ModelArk) from private reference photos of the real cats
+and cut into layers on a shared canvas (see `scripts/sprites/PROMPTS.md`). The old `.svg`
+placeholders can be regenerated with `scripts/sprites/gen-placeholders.mjs` if needed. Reference
+photos are private and never committed.
+
+The generated legs sit closer together than the generic layout below, so the per-cat pivots
+(tail root and leg shoulders) live in `LAYER_RIG` in `src/builtinSprites.ts`. Update them there
+whenever a layer is redrawn.
 
 ## Frame contract (all layers)
 

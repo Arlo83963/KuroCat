@@ -77,3 +77,27 @@ the exact same coordinates:
 4. Save as `src/assets/sprites/<cat>/<key>.png`, delete the matching `.svg` placeholder, then
    run the dev preview: `npx vite`, then open `index.html?mode=2d&cat=xiaobo`, and call
    `__kurocatDev2d.setCat('curry')` in the console to play the switch.
+
+## What shipped: Seedream 5.5 pipeline (2026-12-12)
+
+The committed PNGs were made with Seedream 5.5 on BytePlus ModelArk (`images/generations`,
+`size: 2048x2048`, `watermark: false`), not Nano Banana. Seedream has no layer output and no
+transparent background, so every image is drawn on flat magenta (#FF00FF) and cut afterwards:
+
+1. **Master** (refs: the cat's photos, plus the Xiaobo master as a style-only ref for Curry):
+   front seated pose, front legs straight down and apart, tail curling up on the right.
+2. **Edit chain** (each an "Edit this image. Keep EVERYTHING pixel-identical ... EXCEPT ..." call
+   on the previous image): `nolegs` ← master, `notail` ← `nolegs`, `nopupil` ← `notail`, and
+   `blink` / `happy` / `sleep` / `privacy` ← `notail`, `reach` ← master. Side poses: `walkA` ← master as ref,
+   `walkB` and `standoff` ← `walkA`.
+3. **Cut:** magenta chroma key to alpha (fringe pixels de-spilled), then layers from diffs against
+   `notail`: `tail` = `nolegs` − `notail`, `eyes` = `notail` − `nopupil`, eye states = diff plus a
+   disc over each eye so no iris peeks out, `overlay` = thin whisker strokes. Front legs are cut
+   from the master with a hand-placed polygon per leg (top edge feathered into the chest) because
+   the leg diffs also catch the redrawn lower body. `leftPawDown` / `rightPawDown` stretch the leg
+   5 % from the shoulder. `leftPawMouse` comes from one more edit of the master ("the LEFT front
+   leg stretches long, diagonally down-left ... draw NOTHING under the paw"), cut with its own
+   polygon whose first edge (the cut into the body) is feathered.
+4. **Frame:** ear tips at 0.045, paw bottoms at 0.845, face centred at x 0.5 (shrunk if the tail
+   would leave the box), area-resampled to 512, alpha < 16 set to 0. Side poses: feet on 0.92,
+   centred at 0.47.
