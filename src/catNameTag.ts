@@ -30,6 +30,8 @@ export const DEFAULT_CAT_TAG_NAMES: Record<string, string> = {
   calico: '花卷',
   tuxedo: '奥利奥',
   siamese: '煤球',
+  xiaobo: '小博',
+  curry: '咖喱',
 };
 
 export const DEFAULT_CAT_TAG_NAMES_EN: Record<string, string> = {
@@ -39,6 +41,8 @@ export const DEFAULT_CAT_TAG_NAMES_EN: Record<string, string> = {
   calico: 'Mochi',
   tuxedo: 'Oreo',
   siamese: 'Mocha',
+  xiaobo: 'Xiaobo',
+  curry: 'Curry',
 };
 
 export function isChineseTagLocale(locale?: string | null): boolean {

@@ -314,7 +314,15 @@
     "skill_installing": "正在下载并校验技能包…",
     "skill_install_ok": "已安装「{name}」（来源：{source}）",
     "skill_install_failed": "技能下载失败，请检查技能码或网络",
-    "skill_open_btn": "打开查看"
+    "skill_open_btn": "打开查看",
+    "outfit_title": "换装搭配",
+    "outfit_random": "随机搭配",
+    "outfit_clear": "全部脱下",
+    "outfit_top": "衣服",
+    "outfit_head": "头戴",
+    "outfit_neck": "脖子",
+    "outfit_tail": "尾巴",
+    "outfit_none": "无"
   },
   "privacy": {
     "keys_hidden": "🔒 密码输入中 · 已隐藏按键",

@@ -38,9 +38,14 @@ import { computeAnchoredScreenGaze, type ScreenGazeAnchorPoint } from './obsEyeA
 import { computeBodySpotTransform, computeDesktop2DViewportTransform } from './cat2dMath';
 import { drawGoldenCrown2D } from './fishing2dCrown';
 import { drawSantaHat2D } from './knitting2dSantaHat';
-import { PlazaSprite2DRenderer } from './plazaSprite2dRenderer';
+import {
+  PlazaSprite2DRenderer,
+  type PlazaSprite2DFrameState,
+  type SpriteAnchorFrame,
+  type SpriteNativeFeature,
+} from './plazaSprite2dRenderer';
 import { SpriteHandover2D, type SpriteHandoverActor } from './spriteHandover2d';
-import type { Sprite2DPeripheralTheme, Sprite2DSpec } from './wardrobeTypes';
+import type { Sprite2DOutfitSelection, Sprite2DPeripheralTheme, Sprite2DSpec } from './wardrobeTypes';
 
 export const LOGICAL_W = 420;
 export const LOGICAL_H = 440;
@@ -90,6 +95,19 @@ export interface Fishing2DRenderContext {
     px: number,
     py: number,
   ) => void;
+  /**
+   * Layered `sprite_2d` character sitting in the boat: the front gunwale is drawn over its waist, and
+   * the rod grip / catch hug follow the character's own paw tips instead of the parametric cat's chest.
+   */
+  isSprite2D?: boolean;
+  /** Rod grip point at rest (character frame). Defaults to the parametric cat's chest grip. */
+  gripRest?: { x: number; y: number };
+  /** Height the paws hug the caught fish at (character frame). */
+  hugY?: number;
+  /** Half width of the character's waist, used to clip the front gunwale drawn over it. */
+  waistHalfW?: number;
+  /** Size of the head relative to the parametric 2D cat (straw hat / crown scale). */
+  headScale?: number;
 }
 
 export interface Fishing2DHook {
@@ -98,6 +116,8 @@ export interface Fishing2DHook {
   drawBackground: (rc: Fishing2DRenderContext) => void;
   drawHeadOverlay?: (rc: Fishing2DRenderContext) => void;
   drawForeground: (rc: Fishing2DRenderContext) => void;
+  /** Screen-space Y of the boat's front gunwale under the character (valid after drawBackground). */
+  boatRailY?: () => number;
 }
 export {
   DEFAULT_TAIL_KEY_IDS,
@@ -339,6 +359,11 @@ export class KuroCatEngine {
   public onAfterRender: (() => void) | null = null;
   /** Invoked inside the 2D fishing cat-space transform (with catShiftY applied) before fishing head overlay & foreground. */
   public onRenderFishingCatOverlay: ((ctx: CanvasRenderingContext2D, fishingActive: boolean) => void) | null = null;
+  /**
+   * Worn accessories on a layered sprite character (head / neck anchors). Called in logical
+   * coordinates after the face layers and before the privacy paws.
+   */
+  public onRenderSpriteAccessories: ((ctx: CanvasRenderingContext2D) => void) | null = null;
   /** Optional custom 2D arm renderer for 2D fishing rod/reel gripping & catch hugging; returns true if handled. */
   public onDrawCustomFishingArm:
     | ((
@@ -2038,6 +2063,26 @@ export class KuroCatEngine {
 
   public isSpriteHandoverActive(): boolean {
     return this.spriteHandover.isActive();
+  }
+
+  /** Wear mix-and-match outfit parts on the active layered sprite (one part id per slot). */
+  public setSpriteOutfit(selection: Sprite2DOutfitSelection | null): void {
+    this.plazaSprite2d.setOutfit(selection);
+    this.wakeAction();
+  }
+
+  /** Does the active layered sprite support (and declare anchors for) a native 2D extra? */
+  public spriteSupports(feature: SpriteNativeFeature): boolean {
+    return this.plazaSprite2d.isActive() && this.plazaSprite2d.supportsFeature(feature);
+  }
+
+  /** Live head / neck attach point of the active sprite (logical px), or null. */
+  public getSpriteAnchorFrame(key: 'head' | 'neck'): SpriteAnchorFrame | null {
+    return this.plazaSprite2d.isActive() ? this.plazaSprite2d.getAnchorFrame(key) : null;
+  }
+
+  public getSpriteHeadScale(): number {
+    return this.plazaSprite2d.getHeadScale();
   }
 
   public isPlazaSprite2DActive(): boolean {
@@ -6176,6 +6221,13 @@ export class KuroCatEngine {
         return;
       }
 
+      // Sailboat fishing: skins that declare paw tips sit in the boat and hold the rod with their paws.
+      if (this.fishing2dHook && !this.treatActive && this.plazaSprite2d.supportsFeature('fishing')) {
+        this.renderSpriteFishing(ctx, spriteState, breath);
+        ctx.restore();
+        return;
+      }
+
       // Layer 1: Custom sprite body (behind mechanical keyboard)
       ctx.save();
       if (peekP > 0.004) {
@@ -6184,13 +6236,16 @@ export class KuroCatEngine {
         ctx.rotate(rot);
         ctx.translate(-pivotX, -pivotY);
       }
-      this.plazaSprite2d.renderBody(ctx, spriteState);
+      this.plazaSprite2d.renderBody(ctx, spriteState, {
+        onFaceDrawn: peekP < 0.35 ? () => this.drawSpriteWornExtras(ctx) : undefined,
+      });
+      const hatScale = this.plazaSprite2d.getHeadScale();
       if (this.crownVisible && !this.privacyMode && !this.treatActive && peekP < 0.35) {
         const anchor = this.plazaSprite2d.getCrownAnchor();
-        drawGoldenCrown2D(ctx, anchor.x, anchor.y - 6, anchor.tilt, this.elapsed * 2.2, 0.9);
+        drawGoldenCrown2D(ctx, anchor.x, anchor.y - 6, anchor.tilt, this.elapsed * 2.2, 0.9 * hatScale);
       } else if (this.santaHatVisible && !this.privacyMode && !this.treatActive && peekP < 0.35) {
         const anchor = this.plazaSprite2d.getCrownAnchor();
-        drawSantaHat2D(ctx, anchor.x, anchor.y - 12, anchor.tilt, this.santaHatPhase, 0.92);
+        drawSantaHat2D(ctx, anchor.x, anchor.y - 12, anchor.tilt, this.santaHatPhase, 0.92 * hatScale);
       }
       ctx.restore();
 
@@ -6411,6 +6466,103 @@ export class KuroCatEngine {
       this.drawMouseBadges(ctx);
     }
 
+    ctx.restore();
+  }
+
+  /** Collar + bell tag and worn accessories on a layered sprite (logical coordinates). */
+  private drawSpriteWornExtras(ctx: CanvasRenderingContext2D): void {
+    const sprite = this.plazaSprite2d;
+    if (sprite.supportsFeature('collar') && this.nameTag2d.isCollarActive()) {
+      const neck = sprite.getAnchorFrame('neck');
+      if (neck) {
+        this.nameTag2d.step(this.lastDt, neck.x, this.scruffSwing, this.scruffAmount);
+        // drawCollarTag turns by headTilt * 0.32 (a cat's neck follows its head a little); a sprite turns as one piece.
+        this.nameTag2d.drawCollarTag(ctx, neck.x, neck.y, neck.width * 0.5, neck.rot / 0.32);
+      }
+    }
+    this.onRenderSpriteAccessories?.(ctx);
+  }
+
+  /**
+   * 2D sailboat fishing for a layered sprite: the sprite sits behind the front gunwale (its lower
+   * body is clipped there), its leg layers swing from the shoulders to the rod grip and reel crank,
+   * and the straw hat / crown sit on its head anchor.
+   */
+  private renderSpriteFishing(ctx: CanvasRenderingContext2D, base: PlazaSprite2DFrameState, breath: number): void {
+    const hook = this.fishing2dHook;
+    if (!hook) return;
+    const sprite = this.plazaSprite2d;
+    const catShiftY = (hook.catOffsetY ?? 0) + (this.fishing2dPose?.hopY ?? 0);
+    const box = PlazaSprite2DRenderer.seatBoxSize(this.catHeight);
+    const rc: Fishing2DRenderContext = {
+      ctx,
+      logicalW: this.logicalW,
+      logicalH: this.logicalH,
+      isDaFeiYu: false,
+      isSprite2D: true,
+      catCenterX: this.catCenterX,
+      catBaseY: this.catBaseY,
+      catShiftY,
+      headX: this.catCenterX,
+      headY: this.catTopY + box * 0.3,
+      crownX: this.catCenterX,
+      crownY: this.catTopY + box * 0.1,
+      headTilt: 0,
+      faceTurnX: 0,
+      leftShoulder: { x: this.catCenterX - 20, y: this.catBaseY - 70 },
+      rightShoulder: { x: this.catCenterX + 20, y: this.catBaseY - 70 },
+      breath,
+      dt: this.lastDt,
+      drawArm: (side, _sx, _sy, px, py) => sprite.drawPawAt(ctx, side, px, py),
+      waistHalfW: box * 0.25,
+      headScale: 1,
+    };
+    hook.drawBackground(rc);
+
+    // Seat the sprite so the gunwale crosses its body at ~78% of the box (just above the resting paws).
+    const railY = (hook.boatRailY?.() ?? this.catBaseY - 47) - catShiftY;
+    const state: PlazaSprite2DFrameState = {
+      ...base,
+      seat: { cx: this.catCenterX, cy: railY - box * 0.28 },
+      // Happy ^ ^ eyes while showing off a catch, like the parametric cat's bliss face.
+      petEnergy: this.fishing2dPose?.happy ? 1 : base.petEnergy,
+      leftTapTarget: 0,
+      rightTapTarget: 0,
+      leftOffsetX: 0,
+      rightOffsetX: 0,
+      mouseActive: false,
+      mouseLeftDown: false,
+      mouseRightDown: false,
+      mouseTarget: null,
+      mouseHome: null,
+      thinkAmt: 0,
+    };
+
+    ctx.save();
+    ctx.translate(0, catShiftY);
+    sprite.renderBody(ctx, state, {
+      clipBottomY: railY + 2,
+      onFaceDrawn: () => this.drawSpriteWornExtras(ctx),
+    });
+    if (!this.privacyMode) {
+      const crown = sprite.getCrownAnchor();
+      const head = sprite.getAnchorFrame('head');
+      const rTip = sprite.getPawTipFraction('right');
+      const rTipPt = rTip ? sprite.boxPointToLogical(rTip.x, rTip.y) : null;
+      rc.headX = head?.x ?? crown.x;
+      rc.headY = head?.y ?? crown.y + box * 0.2;
+      rc.crownX = crown.x;
+      rc.crownY = crown.y;
+      rc.headTilt = crown.tilt;
+      rc.headScale = sprite.getHeadScale();
+      if (rTipPt) {
+        // drawForeground puts the right paw at grip + (12, 3): this keeps it at its resting tip.
+        rc.gripRest = { x: rTipPt.x - 12, y: rTipPt.y - 3 };
+        rc.hugY = rTipPt.y - 18;
+      }
+      hook.drawHeadOverlay?.(rc);
+      hook.drawForeground(rc);
+    }
     ctx.restore();
   }
 

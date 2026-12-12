@@ -1963,6 +1963,7 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
         patch.tail_key_mode = normalize_tail_key_mode(&patch.tail_key_mode);
         patch.tail_key_ids = normalize_tail_key_ids(&patch.tail_key_ids);
         patch.render_mode = config::normalize_render_mode(&patch.render_mode);
+        patch.sprite_outfits = config::normalize_sprite_outfits(std::mem::take(&patch.sprite_outfits));
         #[cfg(windows)]
         let win7_2d_only = win_needs_win7_ulw();
         #[cfg(not(windows))]

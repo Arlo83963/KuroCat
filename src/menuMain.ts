@@ -21,7 +21,8 @@ import {
   refreshInlineSkills,
   shouldStayOnInteractTab,
 } from './menuInlineSkills';
-import type { WardrobeState } from './wardrobeTypes';
+import type { Sprite2DOutfitSelection, WardrobeState } from './wardrobeTypes';
+import { initSpriteOutfitPicker, syncSpriteOutfitPicker } from './menuSpriteOutfits';
 import {
   isNameTagMaterial,
   resolveCatNameTagEntry,
@@ -88,6 +89,7 @@ interface AppSettings {
   catBreed: string;
   laoWuHandover?: boolean;
   standoffSound?: boolean;
+  spriteOutfits?: Record<string, Sprite2DOutfitSelection>;
   mcpEnabled: boolean;
   mcpPort: number;
   keyboardLayout: KeyboardLayoutId;
@@ -1728,6 +1730,7 @@ function syncUI(): void {
   if (collarRowEl) {
     collarRowEl.classList.toggle('hidden', isNonCat);
   }
+  syncSpriteOutfitPicker();
   if (nameTagSwitch) nameTagSwitch.checked = !activeTagEntry.hidden;
   if (nameTagInputEl?.parentElement) nameTagInputEl.parentElement.hidden = !!activeTagEntry.hidden;
   if (nameTagRowEl) {
@@ -2894,6 +2897,11 @@ async function bootstrap(): Promise<void> {
     }
   }
   inTauriMode = inTauri;
+  initSpriteOutfitPicker({
+    getCatId: () => settings.catBreed,
+    getOutfits: () => settings.spriteOutfits,
+    setOutfits: (next) => void applySettingsPatch({ spriteOutfits: next }),
+  });
   initInlineWardrobe({
     isTauri: () => inTauriMode,
     getCatBreed: () => settings.catBreed || 'black',

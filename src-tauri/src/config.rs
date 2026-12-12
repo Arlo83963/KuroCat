@@ -392,6 +392,32 @@ pub struct CatNameTagEntry {
     pub material: String,
 }
 
+const SPRITE_OUTFIT_SLOTS: [&str; 4] = ["top", "head", "neck", "tail"];
+
+fn is_outfit_token(s: &str) -> bool {
+    !s.is_empty() && s.len() <= 64 && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+
+/// Keeps only known slots and short `[A-Za-z0-9_-]` cat / part ids (at most 64 cats).
+pub fn normalize_sprite_outfits(
+    raw: BTreeMap<String, BTreeMap<String, String>>,
+) -> BTreeMap<String, BTreeMap<String, String>> {
+    let mut out = BTreeMap::new();
+    for (cat, slots) in raw.into_iter().take(64) {
+        if !is_outfit_token(&cat) {
+            continue;
+        }
+        let clean: BTreeMap<String, String> = slots
+            .into_iter()
+            .filter(|(slot, id)| SPRITE_OUTFIT_SLOTS.contains(&slot.as_str()) && is_outfit_token(id))
+            .collect();
+        if !clean.is_empty() {
+            out.insert(cat, clean);
+        }
+    }
+    out
+}
+
 pub fn normalize_cat_name_tags(
     raw: BTreeMap<String, CatNameTagEntry>,
 ) -> BTreeMap<String, CatNameTagEntry> {
@@ -660,6 +686,10 @@ pub struct AppSettings {
     /// Synthesized growl/hiss during the 2D sprite-cat standoff (小博 ⇄ 咖喱).
     #[serde(default = "default_standoff_sound")]
     pub standoff_sound: bool,
+    /// Worn mix-and-match outfit part per slot for each built-in sprite cat:
+    /// `{ "xiaobo": { "top": "ny-hoodie-top", "head": "ny-hoodie-head" } }`.
+    #[serde(default)]
+    pub sprite_outfits: BTreeMap<String, BTreeMap<String, String>>,
     #[serde(default = "default_mcp_enabled")]
     pub mcp_enabled: bool,
     #[serde(default = "default_mcp_port")]
@@ -749,6 +779,7 @@ impl Default for AppSettings {
             cat_breed: default_cat_breed(),
             lao_wu_handover: default_lao_wu_handover(),
             standoff_sound: default_standoff_sound(),
+            sprite_outfits: BTreeMap::new(),
             mcp_enabled: default_mcp_enabled(),
             mcp_port: default_mcp_port(),
             keyboard_layout: default_keyboard_layout(),
@@ -837,6 +868,7 @@ pub fn load_settings() -> AppSettings {
             parsed.live_chroma_color = normalize_live_chroma_color(&parsed.live_chroma_color);
             parsed.collar_color = normalize_collar_color(&parsed.collar_color);
             parsed.cat_name_tags = normalize_cat_name_tags(parsed.cat_name_tags);
+            parsed.sprite_outfits = normalize_sprite_outfits(parsed.sprite_outfits);
             parsed.headphone_mode = normalize_headphone_mode(&parsed.headphone_mode);
             parsed.tablet_mode = normalize_tablet_mode(&parsed.tablet_mode);
             parsed.gamepad_mode = normalize_gamepad_mode(&parsed.gamepad_mode);
@@ -1403,6 +1435,38 @@ mod tests {
         assert_eq!(saved["standoffSound"].as_bool(), Some(false));
         let back: AppSettings = serde_json::from_value(saved).unwrap();
         assert!(!back.standoff_sound);
+    }
+
+    #[test]
+    fn sprite_outfits_default_empty_round_trip_and_normalize() {
+        let fresh = AppSettings::default();
+        assert!(fresh.sprite_outfits.is_empty());
+        let mut legacy = serde_json::to_value(&fresh).unwrap();
+        legacy.as_object_mut().unwrap().remove("spriteOutfits");
+        let parsed: AppSettings = serde_json::from_value(legacy).unwrap();
+        assert!(parsed.sprite_outfits.is_empty());
+
+        let mut worn = fresh.clone();
+        let mut slots = BTreeMap::new();
+        slots.insert("top".to_string(), "ny-hoodie-top".to_string());
+        slots.insert("head".to_string(), "ny-hoodie-head".to_string());
+        worn.sprite_outfits.insert("xiaobo".to_string(), slots);
+        let saved = serde_json::to_value(&worn).unwrap();
+        assert_eq!(saved["spriteOutfits"]["xiaobo"]["top"].as_str(), Some("ny-hoodie-top"));
+        let back: AppSettings = serde_json::from_value(saved).unwrap();
+        assert_eq!(back.sprite_outfits, worn.sprite_outfits);
+
+        let mut dirty = BTreeMap::new();
+        let mut bad = BTreeMap::new();
+        bad.insert("top".to_string(), "ok-top".to_string());
+        bad.insert("pants".to_string(), "x".to_string());
+        bad.insert("head".to_string(), "../evil".to_string());
+        dirty.insert("curry".to_string(), bad);
+        dirty.insert("bad cat".to_string(), BTreeMap::new());
+        let clean = normalize_sprite_outfits(dirty);
+        assert_eq!(clean.len(), 1);
+        assert_eq!(clean["curry"].len(), 1);
+        assert_eq!(clean["curry"]["top"], "ok-top");
     }
 
     #[test]
