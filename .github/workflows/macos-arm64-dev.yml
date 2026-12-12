@@ -1,0 +1,63 @@
+name: macOS Apple Silicon dev build
+
+# Lightweight fork build: one Apple Silicon (.app + .dmg) package per push to a feature branch,
+# so the fork can test changes without running the full cross-platform release matrix.
+on:
+  push:
+    branches:
+      - 'Arlo83963/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-arm64-dev-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-macos-arm64:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Rust unit tests (settings / cats)
+        working-directory: src-tauri
+        run: cargo test --lib -- config:: cats:: wardrobe::
+
+      - name: Build Tauri .app (aarch64)
+        run: npm run tauri -- build --target aarch64-apple-darwin --bundles app
+
+      - name: Sign ad hoc and package .dmg
+        run: |
+          APP_PATH="src-tauri/target/aarch64-apple-darwin/release/bundle/macos/KuroCat.app"
+          test -d "$APP_PATH"
+          scripts/macos-codesign.sh sign "$APP_PATH"
+          SHORT_SHA="$(git rev-parse --short HEAD)"
+          mkdir -p dmg_staging
+          cp -R "$APP_PATH" dmg_staging/
+          ln -s /Applications dmg_staging/Applications
+          hdiutil create -volname "KuroCat" -srcfolder dmg_staging -ov -format UDZO "KuroCat-dev-${SHORT_SHA}-macos-arm64.dmg"
+          ls -lh KuroCat-dev-*.dmg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kurocat-macos-arm64
+          path: KuroCat-dev-*-macos-arm64.dmg
+          retention-days: 14
