@@ -1475,6 +1475,8 @@ function buildFishingCallbacks(): DesktopFishingCallbacks {
       requestFishingWindowDrag?.();
     },
     hasCustomHeadAccessory() {
+      // A worn outfit hat on a sprite cat replaces the fishing straw hat too.
+      if (getActivePlazaSprite2D() && currentSpriteOutfit().head) return true;
       if (!isPlazaAccessorySlotSupportedForBreed(settings.catBreed, 'headTop')) return false;
       return hasPlazaHeadTop(getEffectiveWardrobeLoadout());
     },

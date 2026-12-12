@@ -51,6 +51,8 @@ export interface SpriteBodyRenderOptions {
   clipBottomY?: number;
   /** Called after the face layers and before the privacy paws, in logical (unrotated) coordinates. */
   onFaceDrawn?: () => void;
+  /** Skip the worn outfit's head part (the golden crown / Santa hat is drawn instead). */
+  hideOutfitHead?: boolean;
 }
 
 export interface PlazaSprite2DFrameState {
@@ -482,7 +484,8 @@ export class PlazaSprite2DRenderer {
 
     this.drawLayer(ctx, 'overlay', tf.boxSize);
     this.drawOutfitLayer(ctx, 'base', this.worn.neck?.layer, tf.boxSize);
-    this.drawOutfitLayer(ctx, 'base', this.worn.head?.layer, tf.boxSize);
+    const headPart = opts.hideOutfitHead ? undefined : this.worn.head?.layer;
+    if (!privacyLayer) this.drawOutfitLayer(ctx, 'base', headPart, tf.boxSize);
     if (opts.onFaceDrawn) {
       ctx.save();
       ctx.setTransform(ctx.getTransform().multiply(this.inverseBodyMatrix(tf)));
@@ -492,6 +495,8 @@ export class PlazaSprite2DRenderer {
     if (privacyLayer) {
       this.drawLayer(ctx, 'privacy', tf.boxSize);
       this.drawOutfitLayer(ctx, 'privacy', this.worn.top?.sleeves?.privacy, tf.boxSize);
+      // Hats sit above the raised paws (and hide the privacy art's stray forehead strokes).
+      this.drawOutfitLayer(ctx, 'base', headPart, tf.boxSize);
     }
     ctx.restore();
     ctx.restore();

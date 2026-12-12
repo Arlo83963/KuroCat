@@ -6238,6 +6238,7 @@ export class KuroCatEngine {
       }
       this.plazaSprite2d.renderBody(ctx, spriteState, {
         onFaceDrawn: peekP < 0.35 ? () => this.drawSpriteWornExtras(ctx) : undefined,
+        hideOutfitHead: this.crownVisible || this.santaHatVisible,
       });
       const hatScale = this.plazaSprite2d.getHeadScale();
       if (this.crownVisible && !this.privacyMode && !this.treatActive && peekP < 0.35) {
@@ -6543,6 +6544,7 @@ export class KuroCatEngine {
     sprite.renderBody(ctx, state, {
       clipBottomY: railY + 2,
       onFaceDrawn: () => this.drawSpriteWornExtras(ctx),
+      hideOutfitHead: this.crownVisible,
     });
     if (!this.privacyMode) {
       const crown = sprite.getCrownAnchor();

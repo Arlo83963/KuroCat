@@ -89,7 +89,7 @@ Both fields are optional; a skin without them renders exactly as before (classic
 | slot | drawn | notes |
 | --- | --- | --- |
 | `top` | over `base`, under the face | optional `sleeves.left/right/leftMouse` follow `leftPaw(Down)`, `rightPaw(Down)`, `leftPawMouse` with the same pivot, swing and stretch |
-| `head` | over the face | hidden while the golden crown / Santa hat is on |
+| `head` | over the face (over the raised paws in the privacy pose) | hidden while the golden crown / Santa hat is on |
 | `neck` | over the face | hides the collar name tag while worn |
 | `tail` | with the `tail` layer's swing | |
 

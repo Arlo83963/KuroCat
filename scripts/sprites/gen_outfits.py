@@ -44,6 +44,7 @@ STYLE = ("Flat cel-shaded sticker style matching image 1: clean dark outline, 2-
 KEEP = ("Keep the cat's head, face, ears, eyes, whiskers, tail, legs, position, size and outlines EXACTLY "
         "identical and pixel-aligned with image 1.")
 print_lock = threading.Lock()
+CAT_STYLE = {}  # per-cat design direction from outfits.json "styles"
 args_skip_privacy = False
 
 
@@ -113,15 +114,16 @@ def fg(im):
     return ~((r > 170) & (b > 140) & (g < 130) & (r - g > 80))
 
 
-def align(ref_p, gen_p):
-    """Warp the generated image onto the reference canvas (affine ECC anchored on the face)."""
+def align(ref_p, gen_p, rows=(0.22, 0.47)):
+    """Warp the generated image onto the reference canvas (affine ECC anchored on the face, or on
+    the ears / top of the head when the paws cover the face)."""
     ref = cv2.resize(cv2.imread(ref_p), (N, N), interpolation=cv2.INTER_AREA)
     full = cv2.imread(gen_p)
     gen = cv2.resize(full, (N, N), interpolation=cv2.INTER_AREA)
     tmpl = cv2.GaussianBlur(cv2.cvtColor(ref, cv2.COLOR_BGR2GRAY), (5, 5), 0)
     inp = cv2.GaussianBlur(cv2.cvtColor(gen, cv2.COLOR_BGR2GRAY), (5, 5), 0)
     mask = np.zeros((N, N), np.uint8)
-    mask[int(0.22 * N): int(0.47 * N), int(0.22 * N): int(0.78 * N)] = 255  # face: ignores hats & clothes
+    mask[int(rows[0] * N): int(rows[1] * N), int(0.22 * N): int(0.78 * N)] = 255  # ignores hats & clothes
     mask &= fg(ref).astype(np.uint8) * 255
     warp = np.eye(2, 3, dtype=np.float32)
     try:
@@ -178,15 +180,18 @@ def rows_between(y0, y1):
 # ---------------------------------------------------------------- parts
 def make_top(cat, s, work, out_dir, refs):
     ref_p = compose(cat, "body", os.path.join(work, f"{cat}-body.png"))
-    sleeve_note = {"long": "with sleeve openings at the shoulders",
-                   "short": "with short sleeve openings at the shoulders",
-                   "none": "sleeveless"}[s["sleeves"]]
+    # Sleeves are cut from a separate pass on the legs, so the body pass must close the shoulders:
+    # drawn sleeve openings would show up as two holes beside the legs.
+    sleeve_note = ("sleeveless" if s["sleeves"] == "none" else
+                   "and its sleeves are NOT drawn here: the fabric covers both shoulders and sides smoothly "
+                   "with one closed outline - absolutely no sleeve openings, armholes, cuffs, sleeve stubs or "
+                   "holes at the shoulders or sides")
     extra = [refs[s["ref"]]] if s.get("ref") in refs else []
     prompt = (f"Edit image 1: dress this exact cartoon cat in {s['top']}"
               + (" (the garment shown in image 2)" if extra else "") + ". IMPORTANT: the cat in image 1 has NO "
               "front legs drawn; keep it that way - do not add front legs, arms or sleeves hanging down; the "
               f"clothing covers the chest, belly and body below the chin, {sleeve_note}. Do not add any hat, "
-              f"collar accessory or tail decoration. {KEEP} {STYLE}")
+              f"collar accessory or tail decoration. {CAT_STYLE.get(cat, '')} {KEEP} {STYLE}")
     gen = seedream(os.path.join(work, f"{cat}-{s['id']}-A.png"), prompt, [ref_p] + extra)
     ref, al = align(ref_p, gen)
     ch, mg = changed_mask(ref, al, 13, 30)
@@ -237,7 +242,7 @@ def make_privacy_sleeves(cat, s, work, out_dir, top_gen):
               f"{length}, following the raised legs exactly; the paws stay uncovered over the eyes. Do not add any "
               f"hat, collar accessory or tail decoration. {KEEP} {STYLE}")
     gen = seedream(os.path.join(work, f"{cat}-{s['id']}-D.png"), prompt, [ref_p, top_gen])
-    ref, al = align(ref_p, gen)
+    ref, al = align(ref_p, gen, rows=(0.05, 0.27))
     _, mg = changed_mask(ref, al, 5, 26)
     arms = alpha_mask(cat, "privacy", 7) & rows_between(PRIVACY_PAW_BOTTOM_Y, 1.0)
     m = clean(mg & arms, 120, close=5, fill=False)
@@ -251,8 +256,8 @@ def make_accessories(cat, s, work, out_dir):
     ref_p = compose(cat, "rest", os.path.join(work, f"{cat}-rest.png"))
     where = {"head": "on the head", "neck": "around the neck", "tail": "on the tail"}
     items = "; ".join(f"{s[p]} {where[p]}" for p in parts)
-    prompt = (f"Edit image 1: add ONLY these accessories to this exact cartoon cat: {items}. No clothes, nothing "
-              f"else added or changed. {KEEP} {STYLE}")
+    prompt = (f"Edit image 1: add ONLY these accessories to this exact cartoon cat: {items}. Keep them small, "
+              f"dainty and well-proportioned. No clothes, nothing else added or changed. {KEEP} {STYLE}")
     gen = seedream(os.path.join(work, f"{cat}-{s['id']}-C.png"), prompt, [ref_p])
     ref, al = align(ref_p, gen)
     ch, mg = changed_mask(ref, al, 9, 30)
@@ -340,6 +345,7 @@ def main():
     os.makedirs(a.work, exist_ok=True)
     refs = dict(r.split("=", 1) for r in a.ref)
     catalog = json.load(open(os.path.join(ROOT, "scripts", "sprites", "outfits.json")))
+    CAT_STYLE.update(catalog.get("styles", {}))
     jobs = [(cat, s) for cat in ("xiaobo", "curry") if not a.cat or a.cat == cat
             for s in catalog[cat] if not a.set or s["id"] in a.set]
     with ThreadPoolExecutor(a.jobs) as ex:
